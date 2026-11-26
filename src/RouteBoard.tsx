@@ -39,7 +39,7 @@ export function RouteStrip({ stops, onShowMap }: { stops: RouteStop[]; onShowMap
           <Text key={s.key}>
             {i > 0 && <Text style={{ color: s.state === "done" ? DIM : GOLD }}>{" → "}</Text>}
             <Text style={s.state === "done" ? styles.stopDone : s.state === "next" ? styles.stopNext : styles.stopTodo}>
-              {s.state === "next" ? ` ${stopLabel(s).toUpperCase()} ` : stopLabel(s).toUpperCase()}
+              {s.state === "next" ? nbsp(` ${stopLabel(s).toUpperCase()} `) : stopLabel(s).toUpperCase()}
             </Text>
           </Text>
         ))}
@@ -248,6 +248,11 @@ export function RouteMap(props: {
       </View>
     </Modal>
   );
+}
+
+/** Non-breaking spaces, so the gold highlight never splits across two lines. */
+function nbsp(text: string) {
+  return text.replace(/ /g, "\u00A0");
 }
 
 function segColour(state: StopState) {
