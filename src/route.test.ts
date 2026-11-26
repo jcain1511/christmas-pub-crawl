@@ -48,3 +48,33 @@ describe("Calling at", () => {
     expect(route[0].state).toBe("next"); // one of the two still to do
   });
 });
+
+describe("Route map follows the railway", () => {
+  it("goes Ashford to Tonbridge along the main line", async () => {
+    const { railPath } = await import("./rail");
+    expect(railPath("AFK", "TON")).toEqual(["AFK", "PLC", "HCN", "SPU", "MRN", "PDW", "TON"]);
+  });
+
+  it("goes down the Hastings line from Tunbridge Wells to St Leonards", async () => {
+    const { railPath } = await import("./rail");
+    const path = railPath("TBW", "SLQ")!;
+    expect(path).toContain("WAD");
+    expect(path).toContain("BAT");
+    expect(path[path.length - 1]).toBe("SLQ");
+  });
+
+  it("goes Bexhill to Hastings by the coast, not up to West St Leonards", async () => {
+    const { railPath } = await import("./rail");
+    expect(railPath("BEX", "HGS")).toEqual(["BEX", "#BOPEEP", "SLQ", "HGS"]);
+  });
+
+  it("knows every leg of the December tour, starting from Ashford", async () => {
+    const { railPath } = await import("./rail");
+    const { routeOrigin } = await import("./route");
+    const plan = decemberTour(5);
+    expect(routeOrigin(plan)).toBe("AFK");
+    for (const c of plan.connections) {
+      if (c.kind === "train") expect(railPath(c.train.fromCrs, c.train.toCrs), `${c.train.fromCrs}→${c.train.toCrs}`).not.toBeNull();
+    }
+  });
+});

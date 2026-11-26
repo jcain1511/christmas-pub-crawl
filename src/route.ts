@@ -61,3 +61,9 @@ export function buildRoute(plan: Plan, names: Record<string, string>, done: Reco
 export function stopLabel(s: RouteStop): string {
   return s.nodeIndexes.length > 1 ? `${s.label} ×${s.nodeIndexes.length}` : s.label;
 }
+
+/** The station the tour sets off from: where the first train leaves. */
+export function routeOrigin(plan: Plan): string | null {
+  const first = plan.connections.find((c) => c.kind === "train");
+  return first?.kind === "train" ? first.train.fromCrs : null;
+}

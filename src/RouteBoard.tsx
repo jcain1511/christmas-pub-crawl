@@ -3,7 +3,8 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "
 import MapView, { Marker, Polyline } from "react-native-maps";
 import { formatHHMM, type Schedule } from "../engine/schedule";
 import { stopLabel, type RouteStop, type StopState } from "./route";
-import { STATION_POS } from "./stations";
+import { RAIL_NAMES, railPath, railPos } from "./rail";
+import { STATION_POS, type Pos } from "./stations";
 import { C } from "./theme";
 
 /**
@@ -63,11 +64,13 @@ export function RouteStrip({ stops, onShowMap }: { stops: RouteStop[]; onShowMap
 
 export function RouteMap(props: {
   stops: RouteStop[];
+  /** Station the first train leaves from (drawn as a little train). */
+  originCrs?: string | null;
   schedule: Schedule;
   routeName: string;
   onClose: () => void;
 }) {
-  const { stops, schedule, routeName, onClose } = props;
+  const { stops, originCrs, schedule, routeName, onClose } = props;
   const map = useRef<MapView>(null);
   const pubCount = stops.reduce((n, s) => n + s.nodeIndexes.length, 0);
   const doneCount = stops.filter((s) => s.state === "done").reduce((n, s) => n + s.nodeIndexes.length, 0);
@@ -75,15 +78,30 @@ export function RouteMap(props: {
   // Stops we can place: each sits at its station.
   const placed = stops
     .map((s, i) => ({ s, n: i + 1, pos: s.crs ? STATION_POS[s.crs] : undefined }))
-    .filter((p): p is { s: RouteStop; n: number; pos: { lat: number; lng: number } } => !!p.pos);
-  const coords = placed.map((p) => ({ latitude: p.pos.lat, longitude: p.pos.lng }));
+    .filter((p): p is { s: RouteStop; n: number; pos: Pos } => !!p.pos);
+  const origin = originCrs ? STATION_POS[originCrs] : undefined;
+  const toLatLng = (p: Pos) => ({ latitude: p.lat, longitude: p.lng });
 
-  // Line between each pair of stops, coloured by how far the group has got.
-  const legs = placed.slice(1).map((p, k) => ({
-    key: p.s.key,
-    coordinates: [coords[k], coords[k + 1]],
-    state: p.s.state,
-  }));
+  // One leg per train ride, drawn along the railway (straight if we don't know the line).
+  const ends = [...(origin && originCrs ? [{ crs: originCrs, pos: origin }] : []), ...placed.map((p) => ({ crs: p.s.crs!, pos: p.pos }))];
+  const passed = new Set<string>();
+  const legs = ends.slice(1).map((to, k) => {
+    const from = ends[k];
+    const path = railPath(from.crs, to.crs);
+    path?.slice(1, -1).forEach((id) => !id.startsWith("#") && passed.add(id));
+    const pts = path ? path.map((id) => railPos(id)!).filter(Boolean) : [from.pos, to.pos];
+    const stop = placed[origin ? k : k + 1].s;
+    return { key: stop.key, coordinates: pts.map(toLatLng), state: stop.state };
+  });
+  // Stations the train goes through without a pub stop: small dots, like a line map.
+  const stopCrs = new Set([originCrs, ...placed.map((p) => p.s.crs)]);
+  const throughStations = [...passed].filter((id) => !stopCrs.has(id) && STATION_POS[id]);
+
+  // Back where we started? The last pub shares the train's spot.
+  const last = placed[placed.length - 1];
+  const finishAtStart = !!origin && !!last && last.s.crs === originCrs;
+  const pubPins = finishAtStart ? placed.slice(0, -1) : placed;
+  const coords = legs.length ? legs.flatMap((l) => l.coordinates) : placed.map((p) => toLatLng(p.pos));
 
   const region = coords.length
     ? (() => {
@@ -135,18 +153,54 @@ export function RouteMap(props: {
                 lineDashPattern={l.state === "done" ? undefined : [8, 6]}
               />
             ))}
-            {placed.map((p) => (
+            {throughStations.map((id) => (
+              <Marker
+                key={id}
+                coordinate={toLatLng(STATION_POS[id])}
+                title={RAIL_NAMES[id] ?? id}
+                anchor={{ x: 0.5, y: 0.5 }}
+                tracksViewChanges={false}
+              >
+                <View style={styles.through} />
+              </Marker>
+            ))}
+            {origin && (
+              <Marker
+                key="origin"
+                coordinate={toLatLng(origin)}
+                title={`${RAIL_NAMES[originCrs!] ?? originCrs} · ${finishAtStart ? "start & finish" : "start"}`}
+                description={finishAtStart ? last.s.pubNames.join(" · ") : undefined}
+                anchor={{ x: 0.5, y: 0.5 }}
+                zIndex={finishAtStart && last.s.state === "next" ? 10 : 5}
+              >
+                <View style={styles.markerBox}>
+                  <View style={styles.trainPin}>
+                  <Text style={styles.pinEmoji}>🚂</Text>
+                  {finishAtStart && (
+                    <View style={[styles.pinBadge, pinStyle(last.s.state)]}>
+                      <Text style={[styles.pinBadgeText, { color: badgeInk(last.s.state) }]}>🍺{last.n}</Text>
+                    </View>
+                  )}
+                </View>
+                </View>
+              </Marker>
+            )}
+            {pubPins.map((p) => (
               <Marker
                 key={p.s.key}
-                coordinate={{ latitude: p.pos.lat, longitude: p.pos.lng }}
+                coordinate={toLatLng(p.pos)}
                 title={stopLabel(p.s)}
                 description={p.s.pubNames.join(" · ")}
+                anchor={{ x: 0.5, y: 0.5 }}
                 zIndex={p.s.state === "next" ? 10 : 1}
               >
-                <View style={[styles.pin, pinStyle(p.s.state)]}>
-                  <Text style={[styles.pinText, { color: p.s.state === "todo" ? C.red : p.s.state === "next" ? BOARD : "#fff" }]}>
-                    {p.n}
-                  </Text>
+                <View style={styles.markerBox}>
+                  <View style={[styles.pint, pinStyle(p.s.state)]}>
+                  <Text style={styles.pinEmoji}>🍺</Text>
+                  <View style={[styles.pinNum, pinStyle(p.s.state)]}>
+                    <Text style={[styles.pinNumText, { color: badgeInk(p.s.state) }]}>{p.n}</Text>
+                  </View>
+                </View>
                 </View>
               </Marker>
             ))}
@@ -186,6 +240,10 @@ function segColour(state: StopState) {
   return state === "done" ? LIVE_GREEN : state === "next" ? GOLD : BOARD_LINE;
 }
 
+function badgeInk(state: StopState) {
+  return state === "todo" ? C.red : state === "next" ? BOARD : "#fff";
+}
+
 function pinStyle(state: StopState) {
   return state === "done" ? styles.pinDone : state === "next" ? styles.pinNext : styles.pinTodo;
 }
@@ -216,6 +274,16 @@ const styles = StyleSheet.create({
   pinNext: { backgroundColor: GOLD, borderColor: BOARD },
   pinTodo: { backgroundColor: "#fff", borderColor: C.red },
   pinText: { fontSize: 12, fontWeight: "800" },
+  pint: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 2 },
+  pinEmoji: { fontSize: 18, lineHeight: 22 },
+  pinNum: { position: "absolute", top: -6, right: -8, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
+  pinNumText: { fontSize: 10, fontWeight: "800" },
+  trainPin: { width: 40, height: 40, borderRadius: 20, backgroundColor: BOARD, borderWidth: 2, borderColor: GOLD, alignItems: "center", justifyContent: "center" },
+  pinBadge: { position: "absolute", bottom: -8, right: -14, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  pinBadgeText: { fontSize: 10, fontWeight: "800" },
+  // Room round the pin so the badges aren't clipped (Android crops marker views).
+  markerBox: { padding: 12 },
+  through: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#fff", borderWidth: 2, borderColor: "#8A7F74" },
 
   list: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40 },
   listKicker: { fontFamily: MONO, color: C.red, fontSize: 12, fontWeight: "700", letterSpacing: 2, marginBottom: 4 },
