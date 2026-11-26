@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
-import { formatHHMM, type Schedule } from "../engine/schedule";
+import { formatHHMM, type BoardingPoint, type Schedule } from "../engine/schedule";
 import { stopLabel, type RouteStop, type StopState } from "./route";
 import { RAIL_NAMES, railPath, railPos } from "./rail";
 import { STATION_POS, type Pos } from "./stations";
@@ -17,6 +17,7 @@ const BOARD_LINE = "#8E2A2E";
 const GOLD = "#F2C14E";
 const DIM = "#D9A3A3";
 const LIVE_GREEN = "#7BD88F";
+const APPROACH = "#9C9387"; // grey: the ride out to the first pub
 const MONO = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
 
 export function RouteStrip({ stops, onShowMap }: { stops: RouteStop[]; onShowMap: () => void }) {
@@ -66,11 +67,13 @@ export function RouteMap(props: {
   stops: RouteStop[];
   /** Station the first train leaves from (drawn as a little train). */
   originCrs?: string | null;
+  /** Stations people join the train at on the way (e.g. Pluckley, Marden). */
+  joinPoints?: BoardingPoint[];
   schedule: Schedule;
   routeName: string;
   onClose: () => void;
 }) {
-  const { stops, originCrs, schedule, routeName, onClose } = props;
+  const { stops, originCrs, joinPoints = [], schedule, routeName, onClose } = props;
   const map = useRef<MapView>(null);
   const pubCount = stops.reduce((n, s) => n + s.nodeIndexes.length, 0);
   const doneCount = stops.filter((s) => s.state === "done").reduce((n, s) => n + s.nodeIndexes.length, 0);
@@ -91,16 +94,16 @@ export function RouteMap(props: {
     path?.slice(1, -1).forEach((id) => !id.startsWith("#") && passed.add(id));
     const pts = path ? path.map((id) => railPos(id)!).filter(Boolean) : [from.pos, to.pos];
     const stop = placed[origin ? k : k + 1].s;
-    return { key: stop.key, coordinates: pts.map(toLatLng), state: stop.state };
+    // The ride out from the start isn't part of the crawl itself: drawn grey.
+    return { key: stop.key, coordinates: pts.map(toLatLng), state: stop.state, approach: !!origin && k === 0 };
   });
   // Stations the train goes through without a pub stop: small dots, like a line map.
-  const stopCrs = new Set([originCrs, ...placed.map((p) => p.s.crs)]);
+  const joins = joinPoints.filter((b, i, all) => STATION_POS[b.crs] && all.findIndex((x) => x.crs === b.crs) === i);
+  const stopCrs = new Set([originCrs, ...placed.map((p) => p.s.crs), ...joins.map((b) => b.crs)]);
   const throughStations = [...passed].filter((id) => !stopCrs.has(id) && STATION_POS[id]);
 
-  // Back where we started? The last pub shares the train's spot.
-  const last = placed[placed.length - 1];
-  const finishAtStart = !!origin && !!last && last.s.crs === originCrs;
-  const pubPins = finishAtStart ? placed.slice(0, -1) : placed;
+  // The start only gets its own marker if no pub is there (otherwise the pub's number covers it).
+  const startIsPub = placed.some((p) => p.s.crs === originCrs);
   const coords = legs.length ? legs.flatMap((l) => l.coordinates) : placed.map((p) => toLatLng(p.pos));
 
   const region = coords.length
@@ -148,9 +151,9 @@ export function RouteMap(props: {
               <Polyline
                 key={l.key}
                 coordinates={l.coordinates}
-                strokeColor={l.state === "done" ? C.green : l.state === "next" ? C.gold : C.red}
-                strokeWidth={l.state === "done" ? 5 : 4}
-                lineDashPattern={l.state === "done" ? undefined : [8, 6]}
+                strokeColor={l.approach ? APPROACH : l.state === "done" ? C.green : l.state === "next" ? C.gold : C.red}
+                strokeWidth={l.approach ? 3 : l.state === "done" ? 5 : 4}
+                lineDashPattern={l.approach || l.state === "done" ? undefined : [8, 6]}
               />
             ))}
             {throughStations.map((id) => (
@@ -164,47 +167,58 @@ export function RouteMap(props: {
                 <View style={styles.through} />
               </Marker>
             ))}
-            {origin && (
+            {joins.map((b) => (
+              <Marker
+                key={`join-${b.crs}`}
+                coordinate={toLatLng(STATION_POS[b.crs])}
+                title={`${b.name} · joining point`}
+                description={`Train leaves ${formatHHMM(b.dep)}`}
+                anchor={{ x: 0.5, y: 0.5 }}
+                tracksViewChanges={false}
+              >
+                <View style={styles.markerBox}>
+                  <View style={styles.joinPin}>
+                    <Text style={styles.joinPinText}>JOIN</Text>
+                  </View>
+                </View>
+              </Marker>
+            ))}
+            {origin && !startIsPub && (
               <Marker
                 key="origin"
                 coordinate={toLatLng(origin)}
-                title={`${RAIL_NAMES[originCrs!] ?? originCrs} · ${finishAtStart ? "start & finish" : "start"}`}
-                description={finishAtStart ? last.s.pubNames.join(" · ") : undefined}
+                title={`${RAIL_NAMES[originCrs!] ?? originCrs} · start`}
                 anchor={{ x: 0.5, y: 0.5 }}
-                zIndex={finishAtStart && last.s.state === "next" ? 10 : 5}
+                tracksViewChanges={false}
               >
                 <View style={styles.markerBox}>
-                  <View style={styles.trainPin}>
-                  <Text style={styles.pinEmoji}>🚂</Text>
-                  {finishAtStart && (
-                    <View style={[styles.pinBadge, pinStyle(last.s.state)]}>
-                      <Text style={[styles.pinBadgeText, { color: badgeInk(last.s.state) }]}>🍺{last.n}</Text>
-                    </View>
-                  )}
-                </View>
+                  <View style={styles.joinPin}>
+                    <Text style={styles.joinPinText}>START</Text>
+                  </View>
                 </View>
               </Marker>
             )}
-            {pubPins.map((p) => (
+            {placed.map((p) => (
               <Marker
                 key={p.s.key}
                 coordinate={toLatLng(p.pos)}
                 title={stopLabel(p.s)}
                 description={p.s.pubNames.join(" · ")}
                 anchor={{ x: 0.5, y: 0.5 }}
-                zIndex={p.s.state === "next" ? 10 : 1}
+                zIndex={p.s.state === "next" ? 10 : 2}
               >
                 <View style={styles.markerBox}>
-                  <View style={[styles.pint, pinStyle(p.s.state)]}>
-                  <Text style={styles.pinEmoji}>🍺</Text>
-                  <View style={[styles.pinNum, pinStyle(p.s.state)]}>
-                    <Text style={[styles.pinNumText, { color: badgeInk(p.s.state) }]}>{p.n}</Text>
+                  <View style={[styles.trainNum, pinStyle(p.s.state)]}>
+                    <Text style={styles.trainNumEmoji}>🚆</Text>
+                    <Text style={[styles.trainNumText, { color: badgeInk(p.s.state) }]}>{p.n}</Text>
                   </View>
-                </View>
                 </View>
               </Marker>
             ))}
           </MapView>
+        )}
+        {region && (
+          <Text style={styles.legend}>🚆 Pub stop (numbered)  ·  JOIN Pick-up station  ·  Grey line: ride to the first pub</Text>
         )}
 
         <ScrollView contentContainerStyle={styles.list}>
@@ -267,6 +281,7 @@ const styles = StyleSheet.create({
   sheetTitle: { fontSize: 22, fontWeight: "800", color: C.red },
   sheetSub: { color: C.ink, marginTop: 2 },
   close: { fontSize: 22, color: C.ink, padding: 4 },
+  legend: { color: C.muted, fontSize: 11, textAlign: "center", marginTop: 6, marginHorizontal: 14 },
   map: { height: 280, marginHorizontal: 14, borderRadius: 16 },
 
   pin: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 2 },
@@ -274,15 +289,13 @@ const styles = StyleSheet.create({
   pinNext: { backgroundColor: GOLD, borderColor: BOARD },
   pinTodo: { backgroundColor: "#fff", borderColor: C.red },
   pinText: { fontSize: 12, fontWeight: "800" },
-  pint: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 2 },
-  pinEmoji: { fontSize: 18, lineHeight: 22 },
-  pinNum: { position: "absolute", top: -6, right: -8, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
-  pinNumText: { fontSize: 10, fontWeight: "800" },
-  trainPin: { width: 40, height: 40, borderRadius: 20, backgroundColor: BOARD, borderWidth: 2, borderColor: GOLD, alignItems: "center", justifyContent: "center" },
-  pinBadge: { position: "absolute", bottom: -8, right: -14, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  pinBadgeText: { fontSize: 10, fontWeight: "800" },
   // Room round the pin so the badges aren't clipped (Android crops marker views).
   markerBox: { padding: 12 },
+  trainNum: { flexDirection: "row", alignItems: "center", gap: 2, height: 30, borderRadius: 15, borderWidth: 2, paddingLeft: 5, paddingRight: 8 },
+  trainNumEmoji: { fontSize: 14, lineHeight: 18 },
+  trainNumText: { fontSize: 13, fontWeight: "800", ...{ fontVariant: ["tabular-nums" as const] } },
+  joinPin: { backgroundColor: "#fff", borderWidth: 2, borderColor: APPROACH, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 },
+  joinPinText: { fontFamily: MONO, fontSize: 9, fontWeight: "800", color: "#5E564D", letterSpacing: 1 },
   through: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#fff", borderWidth: 2, borderColor: "#8A7F74" },
 
   list: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40 },

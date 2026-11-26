@@ -354,6 +354,7 @@ export function TourScreen({ crawlId, role, onLeave: leaveApp }: { crawlId: stri
         <RouteMap
           stops={route}
           originCrs={routeOrigin(plan)}
+          joinPoints={plan.connections.flatMap((c) => (c.kind === "train" ? c.alsoBoardAt ?? [] : []))}
           schedule={schedule}
           routeName={data.crawl.name.replace(/^🧪 TEST · /, "")}
           onClose={() => setShowRouteMap(false)}
