@@ -35,4 +35,6 @@ jobs:
         run: npx tsc --noEmit -p . && npx vitest run
 
       - name: Publish the update
-        run: eas update --channel production --message "${{ github.event.head_commit.message || 'Manual update' }}" --non-interactive
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message || 'Manual update' }}
+        run: eas update --channel production --message "$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)" --non-interactive
