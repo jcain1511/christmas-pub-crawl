@@ -20,7 +20,7 @@ import { allowAlerts, describeScheduled, ensurePermission, registerForPush, send
 import { formatCrawlDate, planFromDb, type TourData } from "./planFromDb";
 import { LoadingScreen } from "./LoadingScreen";
 import { PubPicker } from "./PubPicker";
-import { buildRoute } from "./route";
+import { buildRoute, routeOrigin } from "./route";
 import { RouteMap, RouteStrip } from "./RouteBoard";
 import { TrainPicker } from "./TrainPicker";
 import { C } from "./theme";
@@ -353,6 +353,7 @@ export function TourScreen({ crawlId, role, onLeave: leaveApp }: { crawlId: stri
       {showRouteMap && (
         <RouteMap
           stops={route}
+          originCrs={routeOrigin(plan)}
           schedule={schedule}
           routeName={data.crawl.name.replace(/^🧪 TEST · /, "")}
           onClose={() => setShowRouteMap(false)}
@@ -892,10 +893,14 @@ function TrainLeg({
   return (
     <View style={[styles.leg, past && { opacity: 0.45 }]}>
       <View style={styles.legTop}>
-        <Text style={[styles.legText, t.cancelled && styles.cancelled]}>
-          🚆 <Text style={styles.legTime}>{formatHHMM(t.scheduledDep)}</Text> {names[t.fromCrs] ?? t.fromCrs} →{" "}
-          {names[t.toCrs] ?? t.toCrs} <Text style={styles.legTime}>{formatHHMM(t.scheduledArr)}</Text>
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.legTimes, t.cancelled && styles.cancelled]}>
+            🚆 {formatHHMM(t.scheduledDep)} <Text style={styles.legArrow}>→</Text> {formatHHMM(t.scheduledArr)}
+          </Text>
+          <Text style={[styles.legRoute, t.cancelled && styles.cancelled]}>
+            {names[t.fromCrs] ?? t.fromCrs} to {names[t.toCrs] ?? t.toCrs}
+          </Text>
+        </View>
         <View style={[styles.chip, status.style]}>
           <Text style={styles.chipText}>{status.text}</Text>
         </View>
@@ -922,30 +927,32 @@ function TrainLeg({
           <Text style={styles.changeText}>🔁 Change train</Text>
         </Pressable>
       )}
+      {!!conn.alsoBoardAt?.length && (
+        <View style={styles.joinBox}>
+          <Text style={styles.joinKicker}>JOINING ON THE WAY?</Text>
+          {conn.alsoBoardAt.map((b) => {
+            const late = b.expectedDep != null && b.expectedDep > b.dep ? b.expectedDep - b.dep : 0;
+            return (
+              <View key={b.crs} style={styles.joinRow}>
+                <Text style={styles.joinName}>{b.name}</Text>
+                {b.cancelledHere ? (
+                  <Text style={[styles.joinLive, { color: C.red }]}>Cancelled · </Text>
+                ) : late > 0 ? (
+                  <Text style={[styles.joinLive, { color: C.amber }]}>
+                    exp {formatHHMM(b.expectedDep!)} (+{mins(late)}) ·{" "}
+                  </Text>
+                ) : b.liveStatus ? (
+                  <Text style={[styles.joinLive, { color: b.expectedDep != null ? C.green : C.amber }]}>
+                    {b.expectedDep != null ? "On time" : b.liveStatus} ·{" "}
+                  </Text>
+                ) : null}
+                <Text style={[styles.joinTime, b.cancelledHere && styles.joinStruck]}>{formatHHMM(b.dep)}</Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
       {!onChange && changeNote && <Text style={styles.changeNote}>{changeNote}</Text>}
-      {conn.alsoBoardAt?.map((b) => {
-        const late = b.expectedDep != null && b.expectedDep > b.dep ? b.expectedDep - b.dep : 0;
-        return (
-          <View key={b.crs} style={styles.joinRow}>
-            <Text style={styles.legSub}>
-              Joining at {b.name}? Train leaves {formatHHMM(b.dep)}
-            </Text>
-            {b.cancelledHere ? (
-              <Text style={[styles.joinLive, { color: C.red }]}> · Cancelled</Text>
-            ) : late > 0 ? (
-              <Text style={[styles.joinLive, { color: C.amber }]}>
-                {" "}
-                · expected {formatHHMM(b.expectedDep!)} (+{mins(late)})
-              </Text>
-            ) : b.liveStatus ? (
-              <Text style={[styles.joinLive, { color: b.expectedDep != null ? C.green : C.amber }]}>
-                {" "}
-                · {b.expectedDep != null ? "On time" : b.liveStatus}
-              </Text>
-            ) : null}
-          </View>
-        );
-      })}
     </View>
   );
 }
@@ -1100,7 +1107,10 @@ const styles = StyleSheet.create({
   walkMap: { color: C.red, fontWeight: "800" },
 
   leg: { marginLeft: 20, paddingLeft: 16, paddingVertical: 12, borderLeftWidth: 3, borderLeftColor: C.green, borderStyle: "dashed" },
-  legTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  legTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  legTimes: { color: C.ink, fontSize: 17, fontWeight: "800", ...tabular },
+  legArrow: { color: C.muted, fontWeight: "400" },
+  legRoute: { color: C.ink, fontSize: 14, marginTop: 2 },
   legText: { color: C.ink, flex: 1 },
   legTime: { fontWeight: "700", ...tabular },
   legSub: { color: C.muted, fontSize: 12, marginTop: 3, ...tabular },
@@ -1112,9 +1122,13 @@ const styles = StyleSheet.create({
   lastLeave: { fontSize: 18, fontWeight: "800", color: C.green, marginTop: 2 },
   legExpected: { color: C.amber, fontSize: 12, fontWeight: "800", marginTop: 3, ...tabular },
   legExpectedInline: { color: C.amber, fontWeight: "800" },
-  joinRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline" },
+  joinBox: { marginTop: 10, backgroundColor: C.card, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: C.line },
+  joinKicker: { color: C.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1.2, marginBottom: 2 },
+  joinRow: { flexDirection: "row", alignItems: "baseline", paddingVertical: 3 },
+  joinName: { flex: 1, color: C.ink, fontSize: 13 },
+  joinTime: { color: C.ink, fontSize: 13, fontWeight: "700", ...tabular },
   joinStruck: { textDecorationLine: "line-through" },
-  joinLive: { fontSize: 12, fontWeight: "800", marginTop: 2, ...tabular },
+  joinLive: { fontSize: 12, fontWeight: "800", ...tabular },
   changeNote: { color: C.muted, fontSize: 11, marginTop: 6, fontStyle: "italic", ...tabular },
   chip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   chipText: { fontSize: 11, fontWeight: "700", color: "#fff" },
