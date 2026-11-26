@@ -698,11 +698,13 @@ function OriginCard(props: {
         <View style={styles.cardTop}>
           <View style={{ flex: 1 }}>
             <Text style={styles.cardKicker}>🎄 START</Text>
-            <Text style={styles.originDone}>
-              ✅ Left {node.name}
-              {legTiming?.dep != null ? ` · ${formatHHMM(legTiming.dep)}` : ""}
-              {leg ? ` → ${names[leg.train.toCrs] ?? leg.train.toCrs}` : ""}
-            </Text>
+            <Text style={styles.originDone}>✅ Left {node.name}</Text>
+            {(legTiming?.dep != null || leg) && (
+              <Text style={styles.meta}>
+                {legTiming?.dep != null ? formatHHMM(legTiming.dep) : ""}
+                {leg ? ` train to ${names[leg.train.toCrs] ?? leg.train.toCrs}` : ""}
+              </Text>
+            )}
           </View>
           <Text style={styles.originToggle}>{expanded ? "Hide ▴" : "Show ▾"}</Text>
         </View>
