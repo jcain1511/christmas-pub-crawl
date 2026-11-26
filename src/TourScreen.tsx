@@ -20,6 +20,8 @@ import { allowAlerts, describeScheduled, ensurePermission, registerForPush, send
 import { formatCrawlDate, planFromDb, type TourData } from "./planFromDb";
 import { LoadingScreen } from "./LoadingScreen";
 import { PubPicker } from "./PubPicker";
+import { buildRoute } from "./route";
+import { RouteMap, RouteStrip } from "./RouteBoard";
 import { TrainPicker } from "./TrainPicker";
 import { C } from "./theme";
 
@@ -55,6 +57,7 @@ export function TourScreen({ crawlId, role, onLeave: leaveApp }: { crawlId: stri
   const [pickingLeg, setPickingLeg] = useState<number | null>(null);
   const [pickingPub, setPickingPub] = useState<number | null>(null);
   const [showStart, setShowStart] = useState(false);
+  const [showRouteMap, setShowRouteMap] = useState(false);
 
   /* ---- Jumping around the page ---------------------------------------- */
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -256,6 +259,7 @@ export function TourScreen({ crawlId, role, onLeave: leaveApp }: { crawlId: stri
   const doneCount = pubIds.filter((id) => done[id]).length;
   const nextId = pubIds.find((id) => !done[id]);
   nextIdRef.current = nextId ?? null;
+  const route = buildRoute(plan, names, done);
 
   // Minutes since midnight on the tour day (null if the tour isn't today).
   // Trains that have already left can't be changed.
@@ -346,6 +350,14 @@ export function TourScreen({ crawlId, role, onLeave: leaveApp }: { crawlId: stri
             />
           );
         })()}
+      {showRouteMap && (
+        <RouteMap
+          stops={route}
+          schedule={schedule}
+          routeName={data.crawl.name.replace(/^🧪 TEST · /, "")}
+          onClose={() => setShowRouteMap(false)}
+        />
+      )}
       {celebrate && (
         <Celebration pubs={celebrate} doneCount={doneCount} total={pubIds.length} onClose={() => setCelebrate(null)} />
       )}
@@ -497,6 +509,7 @@ export function TourScreen({ crawlId, role, onLeave: leaveApp }: { crawlId: stri
         contentContainerStyle={styles.body}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} tintColor={C.red} title="Checking for updates…" />}
       >
+        <RouteStrip stops={route} onShowMap={() => setShowRouteMap(true)} />
 
         {(() => {
           // Only the trains still to come. The next one gets a banner if it's

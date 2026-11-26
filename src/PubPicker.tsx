@@ -15,6 +15,7 @@ import {
 import MapView, { Marker } from "react-native-maps";
 import { mins } from "../engine/schedule";
 import { choosePub } from "./api";
+import { STATION_POS, type Pos } from "./stations";
 import { C } from "./theme";
 
 /**
@@ -24,8 +25,6 @@ import { C } from "./theme";
  * the timetable. On iPhone the map is Apple Maps.
  */
 
-type Pos = { lat: number; lng: number };
-
 export interface PubOption extends Pos {
   name: string;
   osmId: string;
@@ -33,20 +32,6 @@ export interface PubOption extends Pos {
   metres: number;
   walk: number; // minutes, estimated
 }
-
-/** Station positions for the tour's stations (more can go in the database later). */
-const STATION_POS: Record<string, Pos> = {
-  AFK: { lat: 51.1435, lng: 0.876 },
-  PLC: { lat: 51.1564, lng: 0.7487 },
-  MRN: { lat: 51.1752, lng: 0.4931 },
-  TON: { lat: 51.1913, lng: 0.2711 },
-  TBW: { lat: 51.1302, lng: 0.2631 },
-  SLQ: { lat: 50.8558, lng: 0.5606 },
-  HGS: { lat: 50.8578, lng: 0.5768 },
-  BEX: { lat: 50.841, lng: 0.477 },
-  EBN: { lat: 50.7695, lng: 0.281 },
-  RYE: { lat: 50.9524, lng: 0.7308 },
-};
 
 const RADIUS = 1200; // metres around the station
 const UA = { "User-Agent": "ChristmasPubCrawl/1.0 (pub tour app)", Accept: "application/json" };
