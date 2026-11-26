@@ -1,0 +1,273 @@
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { computeSchedule, duration, formatHHMM, mins, parseHHMM, toTimeline, type Connection, type Plan } from "../engine/schedule";
+import { changeTrain, getTrainOptions, type TrainOption } from "./api";
+import { C } from "./theme";
+
+type TrainConn = Extract<Connection, { kind: "train" }>;
+
+/** How long you'd get in the pub before and after this leg, if it used a different train. */
+export function pubTimesWith(plan: Plan, legIndex: number, o: TrainOption) {
+  const leg = plan.connections[legIndex];
+  if (leg.kind !== "train") return null;
+  const ref = leg.train.scheduledDep;
+  const dep = toTimeline(parseHHMM(o.dep)!, ref);
+  const arr = toTimeline(parseHHMM(o.arr!)!, dep);
+  const live = (t: string | null, near: number) => (t ? toTimeline(parseHHMM(t)!, near) : null);
+  const swapped: Plan = {
+    ...plan,
+    connections: plan.connections.map((c, i) =>
+      i === legIndex && c.kind === "train"
+        ? {
+            ...c,
+            train: {
+              ...c.train,
+              scheduledDep: dep,
+              scheduledArr: arr,
+              expectedDep: live(o.expectedDep, dep),
+              expectedArr: live(o.expectedArr, arr),
+              cancelled: o.cancelled,
+            },
+          }
+        : c
+    ),
+  };
+  const s = computeSchedule(swapped);
+  const now = computeSchedule(plan);
+  const at = (k: number) =>
+    // (The last stop has no train to catch, so its time isn't fixed.)
+    plan.nodes[k]?.type === "pub" && plan.connections[k] != null && s.nodes[k].stayMinutes != null
+      ? { name: pubName(plan, k), stay: s.nodes[k].stayMinutes!, was: now.nodes[k].stayMinutes }
+      : null;
+  return { before: at(legIndex), after: at(legIndex + 1) };
+}
+
+function pubName(plan: Plan, k: number) {
+  const n = plan.nodes[k];
+  return n.name.startsWith("Pub to choose") ? `The pub in ${n.town ?? "town"}` : n.name;
+}
+
+function describeStay(p: { name: string; stay: number; was: number | null }) {
+  const diff = p.was != null ? p.stay - p.was : 0;
+  const change = diff === 0 ? "" : diff > 0 ? ` (+${mins(diff)})` : ` (−${mins(-diff)})`;
+  return `${p.name}: ${p.stay <= 0 ? "no time!" : duration(p.stay)}${change}`;
+}
+
+/**
+ * Admin only: pick a different train for one leg. Lists trains from the same
+ * station that also call at the next stop, leaving within an hour either side
+ * of the planned train. Choosing one updates everyone's timetable.
+ */
+export function TrainPicker(props: {
+  crawlId: string;
+  conn: TrainConn;
+  plan: Plan;
+  legIndex: number;
+  names: Record<string, string>;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const { crawlId, conn, plan, legIndex, names, onClose, onChanged } = props;
+  const t = conn.train;
+  const from = names[t.fromCrs] ?? t.fromCrs;
+  const to = names[t.toCrs] ?? t.toCrs;
+  const current = formatHHMM(t.scheduledDep);
+  const original =
+    t.originalDep != null && t.originalArr != null
+      ? { dep: formatHHMM(t.originalDep), arr: formatHHMM(t.originalArr) }
+      : null;
+
+  const [options, setOptions] = useState<TrainOption[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    setOptions(null);
+    try {
+      const r = await getTrainOptions({ crawlId, from: t.fromCrs, to: t.toCrs, dep: current });
+      setOptions(r.options);
+      setNote(r.note);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't get live trains.");
+    }
+  }, [crawlId, t.fromCrs, t.toCrs, current]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const choose = (dep: string, arr: string, label: string, times?: ReturnType<typeof pubTimesWith>) =>
+    Alert.alert(
+      `Switch to the ${dep}?`,
+      [
+        label,
+        times?.before || times?.after ? "\nTime in the pubs:" : "",
+        times?.before ? `🍺 ${describeStay(times.before)}` : "",
+        times?.after ? `🍺 ${describeStay(times.after)}` : "",
+        "\nEveryone's timetable and alerts will update.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Switch",
+        onPress: async () => {
+          setSaving(true);
+          try {
+            await changeTrain(conn.train.connectionId!, { dep, arr }, original ?? { dep: current, arr: formatHHMM(t.scheduledArr) });
+            onChanged();
+            onClose();
+          } catch {
+            Alert.alert("Not saved", "Couldn't change the train. Check your signal and try again.");
+          } finally {
+            setSaving(false);
+          }
+        },
+      },
+    ]
+    );
+
+  return (
+    <Modal animationType="slide" transparent visible onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <View style={styles.sheet}>
+          <View style={styles.head}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>🔁 Change train</Text>
+              <Text style={styles.sub}>
+                {from} → {to} · now the {current}
+              </Text>
+            </View>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+              <Text style={styles.close}>✕</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.help}>Trains that also stop at {to}, within an hour and a half either side.</Text>
+
+          {original && (
+            <Pressable
+              style={styles.undo}
+              disabled={saving}
+              onPress={() =>
+                choose(
+                  original.dep,
+                  original.arr,
+                  `Back to the original plan: ${from} → ${to}.`,
+                  pubTimesWith(plan, legIndex, {
+                    dep: original.dep, arr: original.arr, expectedDep: null, expectedArr: null, delayMin: null,
+                    cancelled: false, status: null, platform: null, destination: null, operator: null, minsAway: 0,
+                  })
+                )
+              }
+            >
+              <Text style={styles.undoText}>↩ Back to the original {original.dep}</Text>
+            </Pressable>
+          )}
+
+          <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ paddingBottom: 8 }}>
+            {error ? (
+              <View style={styles.centre}>
+                <Text style={styles.error}>{error}</Text>
+                <Pressable onPress={load} style={styles.retry}>
+                  <Text style={styles.retryText}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : !options ? (
+              <View style={styles.centre}>
+                <ActivityIndicator color={C.red} />
+                <Text style={styles.muted}>Checking live trains…</Text>
+              </View>
+            ) : options.length === 0 ? (
+              <View style={styles.centre}>
+                <Text style={styles.muted}>No other trains to {to} within an hour and a half.</Text>
+              </View>
+            ) : (
+              options.map((o) => {
+                const isCurrent = o.dep === current;
+                const isOriginal = original?.dep === o.dep;
+                const late = !o.cancelled && (o.delayMin ?? 0) > 0;
+                const disabled = o.cancelled || isCurrent || saving || !o.arr;
+                const times = o.arr && !o.cancelled ? pubTimesWith(plan, legIndex, o) : null;
+                return (
+                  <Pressable
+                    key={o.dep + (o.destination ?? "")}
+                    disabled={disabled}
+                    onPress={() =>
+                      choose(o.dep, o.arr!, `${from} ${o.dep} → ${to} ${o.arr}${o.platform ? ` · Platform ${o.platform}` : ""}`, times)
+                    }
+                    style={({ pressed }) => [styles.row, isCurrent && styles.rowCurrent, pressed && { opacity: 0.6 }, o.cancelled && { opacity: 0.5 }]}
+                  >
+                    <View style={{ width: 64 }}>
+                      <Text style={[styles.time, o.cancelled && styles.struck, late && styles.struckSoft]}>{o.dep}</Text>
+                      {late && <Text style={styles.late}>{o.expectedDep}</Text>}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowMain}>
+                        Arrives {to} {o.expectedArr && o.expectedArr !== o.arr ? `${o.expectedArr} (due ${o.arr})` : o.arr ?? "?"}
+                      </Text>
+                      <Text style={styles.rowSub}>
+                        {o.destination ? `To ${o.destination}` : ""}
+                        {o.platform ? ` · Platform ${o.platform}` : ""}
+                        {!o.cancelled && o.minsAway >= 0 ? ` · in ${mins(o.minsAway)}` : ""}
+                      </Text>
+                      {times && (times.before || times.after) && (
+                        <Text style={styles.pubs}>
+                          🍺 {[times.before, times.after].filter(Boolean).map((p) => (p!.stay <= 0 ? "no time!" : duration(p!.stay))).join(" · then ")}
+                        </Text>
+                      )}
+                      {(isCurrent || isOriginal) && (
+                        <Text style={styles.tag}>{isCurrent ? "✓ Current plan" : "Original plan"}</Text>
+                      )}
+                    </View>
+                    <View style={[styles.chip, o.cancelled ? styles.red : late ? styles.amber : styles.green]}>
+                      <Text style={styles.chipText}>{o.cancelled ? "Cancelled" : late ? `+${mins(o.delayMin!)}` : "On time"}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })
+            )}
+            {note && <Text style={styles.note}>{note}</Text>}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const tabular = { fontVariant: ["tabular-nums" as const] };
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, paddingBottom: 34 },
+  head: { flexDirection: "row", alignItems: "flex-start" },
+  title: { fontSize: 20, fontWeight: "800", color: C.red },
+  sub: { color: C.ink, marginTop: 2, ...tabular },
+  close: { fontSize: 20, color: C.muted, padding: 4 },
+  help: { color: C.muted, fontSize: 12, marginTop: 8, marginBottom: 10 },
+  undo: { backgroundColor: C.goldSoft, borderRadius: 10, padding: 12, marginBottom: 10 },
+  undoText: { color: C.ink, fontWeight: "700", textAlign: "center" },
+  centre: { alignItems: "center", padding: 24, gap: 10 },
+  muted: { color: C.muted, textAlign: "center" },
+  error: { color: C.red, textAlign: "center" },
+  retry: { backgroundColor: C.green, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
+  retryText: { color: "#fff", fontWeight: "700" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 2, borderColor: "transparent" },
+  rowCurrent: { borderColor: C.green },
+  time: { fontSize: 20, fontWeight: "800", color: C.ink, ...tabular },
+  struck: { textDecorationLine: "line-through", color: C.red },
+  struckSoft: { textDecorationLine: "line-through", color: C.muted, fontSize: 15 },
+  late: { fontSize: 18, fontWeight: "800", color: C.amber, ...tabular },
+  rowMain: { color: C.ink, fontWeight: "600", ...tabular },
+  rowSub: { color: C.muted, fontSize: 12, marginTop: 2, ...tabular },
+  pubs: { color: C.green, fontSize: 12, marginTop: 3, fontWeight: "700", ...tabular },
+  tag: { color: C.green, fontSize: 11, fontWeight: "800", marginTop: 3 },
+  chip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  chipText: { fontSize: 11, fontWeight: "700", color: "#fff" },
+  green: { backgroundColor: C.green },
+  amber: { backgroundColor: C.amber },
+  red: { backgroundColor: C.red },
+  note: { color: C.muted, fontSize: 12, textAlign: "center", marginTop: 6 },
+});

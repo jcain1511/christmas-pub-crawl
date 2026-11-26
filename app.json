@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Christmas Pub Crawl",
+    "slug": "mind-the-pub",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.mindthepub.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.mindthepub.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "mindthepub",
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#A51C1C",
+          "sounds": [
+            "./assets/sounds/leave_now.wav",
+            "./assets/sounds/ten_minutes.wav"
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9dcd2b04-f5d1-4062-8ee8-d7c0d6a146c1"
+      }
+    },
+    "owner": "jodiesapps",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9dcd2b04-f5d1-4062-8ee8-d7c0d6a146c1",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
+  }
+}

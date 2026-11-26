@@ -1,0 +1,38 @@
+# Publishes an instant update to everyone's app whenever a fix is pushed to main.
+# Needs one secret in the GitHub repo: EXPO_TOKEN (an access token from expo.dev).
+#
+# Only for changes to the app's own code (screens, wording, logic). Anything
+# that adds a native add-on, a sound or an icon needs a new store build instead.
+name: Instant update
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "supabase/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: Check the code before sending it to phones
+        run: npx tsc --noEmit -p . && npx vitest run
+
+      - name: Publish the update
+        run: eas update --channel production --message "${{ github.event.head_commit.message || 'Manual update' }}" --non-interactive
