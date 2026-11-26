@@ -11,6 +11,13 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview"
+    },
+    "android-link": {
+      "distribution": "internal",
+      "channel": "production",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {
