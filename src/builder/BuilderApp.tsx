@@ -19,7 +19,9 @@ import { C } from "../theme";
 import {
   getAccount,
   createAccount,
+  leaveMyTour,
   myTours,
+  passwordChecks,
   signInWithPassword,
   signOutAccount,
   type Account,
@@ -35,12 +37,25 @@ import { Button, Header, ui } from "./ui";
  */
 type Screen = { name: "landing" } | { name: "signin" } | { name: "tours" } | { name: "edit"; id: string | null };
 
-export function BuilderApp({ onExit, onJoined }: { onExit: () => void; onJoined: (j: Joined) => void }) {
-  const [account, setAccount] = useState<Account | null | undefined>(undefined);
-  const [screen, setScreen] = useState<Screen>({ name: "landing" });
+export function BuilderApp(props: {
+  start: "landing" | "tours";
+  onExit: () => void;
+  onJoined: (j: Joined) => void;
+  onAccount: (a: Account | null) => void;
+}) {
+  const { onExit, onJoined } = props;
+  const [account, setAccountState] = useState<Account | null | undefined>(undefined);
+  const [screen, setScreen] = useState<Screen>(props.start === "tours" ? { name: "tours" } : { name: "landing" });
+  const setAccount = (a: Account | null) => {
+    setAccountState(a);
+    props.onAccount(a);
+  };
 
   useEffect(() => {
-    getAccount().then(setAccount);
+    getAccount().then((a) => {
+      setAccountState(a);
+      if (!a) setScreen({ name: "landing" });
+    });
   }, []);
 
   if (account === undefined) {
@@ -69,6 +84,7 @@ export function BuilderApp({ onExit, onJoined }: { onExit: () => void; onJoined:
         account={account}
         onBack={() => setScreen({ name: "landing" })}
         onOpen={(id) => setScreen({ name: "edit", id })}
+        onOpenTour={(t) => onJoined({ crawlId: t.id, role: t.role })}
         onSignOut={async () => {
           await signOutAccount();
           setAccount(null);
@@ -163,9 +179,15 @@ function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Ac
   const [mode, setMode] = useState<"signin" | "create">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [optIn, setOptIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
+  const checks = passwordChecks(password);
+  const strong = checks.every((c) => c.ok);
+  const matches = password.length > 0 && password === confirm;
+  const canSubmit = mode === "signin" ? !!email.trim() && !!password : !!email.trim() && strong && matches;
 
   const submit = async () => {
     setBusy(true);
@@ -174,11 +196,13 @@ function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Ac
       if (mode === "signin") {
         onSignedIn(await signInWithPassword(email, password));
       } else {
-        const a = await createAccount(email, password);
+        const a = await createAccount(email, password, optIn);
         if (a) onSignedIn(a);
         else {
           setCheckEmail(true);
           setMode("signin");
+          setPassword("");
+          setConfirm("");
         }
       }
     } catch (e) {
@@ -237,17 +261,40 @@ function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Ac
           autoCorrect={false}
           autoComplete={mode === "create" ? "new-password" : "current-password"}
           textContentType={mode === "create" ? "newPassword" : "password"}
-          returnKeyType="go"
-          onSubmitEditing={submit}
+          returnKeyType={mode === "signin" ? "go" : "next"}
+          onSubmitEditing={mode === "signin" ? submit : undefined}
           style={ui.input}
         />
+        {mode === "create" && (
+          <>
+            <View style={styles.checks}>
+              {checks.map((c) => (
+                <Text key={c.label} style={[styles.check, c.ok && styles.checkOk]}>
+                  {c.ok ? "✓" : "○"}  {c.label}
+                </Text>
+              ))}
+            </View>
+            <TextInput
+              value={confirm}
+              onChangeText={setConfirm}
+              placeholder="Type the password again"
+              placeholderTextColor={C.muted}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="new-password"
+              textContentType="newPassword"
+              style={[ui.input, confirm.length > 0 && !matches && { borderColor: C.red }]}
+            />
+            {confirm.length > 0 && !matches && <Text style={ui.error}>The two passwords don't match.</Text>}
+            <Pressable onPress={() => setOptIn(!optIn)} style={styles.optIn} accessibilityRole="checkbox" accessibilityState={{ checked: optIn }}>
+              <View style={[styles.box, optIn && styles.boxOn]}>{optIn && <Text style={styles.boxTick}>✓</Text>}</View>
+              <Text style={styles.optInText}>Email me about new routes and offers. You can unsubscribe any time.</Text>
+            </Pressable>
+          </>
+        )}
         {error ? <Text style={ui.error}>{error}</Text> : null}
-        <Button
-          label={mode === "signin" ? "Sign in" : "Create account"}
-          busy={busy}
-          disabled={!email.trim() || !password}
-          onPress={submit}
-        />
+        <Button label={mode === "signin" ? "Sign in" : "Create account"} busy={busy} disabled={!canSubmit} onPress={submit} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -261,7 +308,13 @@ function prettyDate(iso: string) {
   return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
-function MyTours(props: { account: Account; onBack: () => void; onOpen: (id: string | null) => void; onSignOut: () => void }) {
+function MyTours(props: {
+  account: Account;
+  onBack: () => void;
+  onOpen: (id: string | null) => void;
+  onOpenTour: (t: TourSummary) => void;
+  onSignOut: () => void;
+}) {
   const [tours, setTours] = useState<TourSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -280,6 +333,30 @@ function MyTours(props: { account: Account; onBack: () => void; onOpen: (id: str
 
   const upcoming = (tours ?? []).filter((t) => t.crawl_date >= today()).reverse();
   const past = (tours ?? []).filter((t) => t.crawl_date < today());
+
+  // Your own tours open in the builder; ones you've joined open the tour itself.
+  const open = (t: TourSummary) => (t.is_owner ? props.onOpen(t.id) : props.onOpenTour(t));
+
+  const leave = (t: TourSummary) =>
+    Alert.alert(
+      "Leave this tour?",
+      t.crawl_date > today() ? "You'll need the code again to get back in." : "It'll be removed from your list.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Leave",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await leaveMyTour(t.id);
+              load();
+            } catch (e) {
+              Alert.alert("Not left", e instanceof Error ? e.message : "Try again.");
+            }
+          },
+        },
+      ]
+    );
 
   const share = (t: TourSummary) =>
     Share.share({ message: `Join "${t.name}" on ${prettyDate(t.crawl_date)} 🍺🚆\nTour code: ${t.share_code}` });
@@ -310,28 +387,46 @@ function MyTours(props: { account: Account; onBack: () => void; onOpen: (id: str
 
         {upcoming.length > 0 && <Text style={ui.sectionTitle}>Coming up</Text>}
         {upcoming.map((t) => (
-          <Pressable key={t.id} onPress={() => props.onOpen(t.id)} style={({ pressed }) => [ui.card, pressed && { opacity: 0.7 }]}>
-            <Text style={styles.tourName}>{t.name}</Text>
+          <Pressable key={t.id} onPress={() => open(t)} style={({ pressed }) => [ui.card, pressed && { opacity: 0.7 }]}>
+            <View style={styles.nameRow}>
+              <Text style={[styles.tourName, { flex: 1 }]}>{t.name}</Text>
+              <Text style={[styles.badge, t.is_owner ? styles.badgeOwner : t.role === "admin" ? styles.badgeAdmin : null]}>
+                {t.is_owner ? "Yours" : t.role === "admin" ? "Running" : "Going"}
+              </Text>
+            </View>
             <Text style={ui.muted}>
               {prettyDate(t.crawl_date)} · {t.stops} {t.stops === 1 ? "pub" : "pubs"}
+              {t.people != null ? ` · ${t.people} ${t.people === 1 ? "person" : "people"} joined` : ""}
             </Text>
             <View style={styles.codes}>
               <Text style={styles.codeChip}>Group code {t.share_code}</Text>
               <Pressable onPress={() => share(t)} hitSlop={8}>
                 <Text style={styles.shareLink}>Share</Text>
               </Pressable>
+              <View style={{ flex: 1 }} />
+              {!t.is_owner && (
+                <Pressable onPress={() => leave(t)} hitSlop={8}>
+                  <Text style={styles.leaveLink}>Leave</Text>
+                </Pressable>
+              )}
             </View>
-            <Text style={styles.editHint}>Tap to edit ›</Text>
+            <Text style={styles.editHint}>{t.is_owner ? "Tap to edit ›" : "Tap to open ›"}</Text>
           </Pressable>
         ))}
 
         {past.length > 0 && <Text style={[ui.sectionTitle, { marginTop: 8 }]}>Past tours</Text>}
         {past.map((t) => (
-          <Pressable key={t.id} onPress={() => props.onOpen(t.id)} style={({ pressed }) => [ui.card, styles.pastCard, pressed && { opacity: 0.7 }]}>
+          <Pressable key={t.id} onPress={() => open(t)} style={({ pressed }) => [ui.card, styles.pastCard, pressed && { opacity: 0.7 }]}>
             <Text style={styles.tourName}>🍻 {t.name}</Text>
             <Text style={ui.muted}>
               {prettyDate(t.crawl_date)} · {t.stops} {t.stops === 1 ? "pub" : "pubs"}
+              {t.people != null ? ` · ${t.people} came` : ""}
             </Text>
+            {!t.is_owner && (
+              <Pressable onPress={() => leave(t)} hitSlop={8} style={{ alignSelf: "flex-end" }}>
+                <Text style={styles.leaveLink}>Remove</Text>
+              </Pressable>
+            )}
           </Pressable>
         ))}
 
@@ -380,4 +475,17 @@ const styles = StyleSheet.create({
   shareLink: { color: C.red, fontWeight: "800" },
   editHint: { color: C.muted, fontSize: 12, marginTop: 8, textAlign: "right" },
   pastCard: { opacity: 0.85 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  badge: { fontSize: 11, fontWeight: "800", color: C.muted, backgroundColor: C.line, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden" },
+  badgeOwner: { color: "#fff", backgroundColor: C.red },
+  badgeAdmin: { color: "#fff", backgroundColor: C.green },
+  leaveLink: { color: C.muted, fontWeight: "700" },
+  checks: { backgroundColor: C.card, borderRadius: 12, padding: 12, gap: 4 },
+  check: { color: C.muted, ...ui.tabular },
+  checkOk: { color: C.green, fontWeight: "700" },
+  optIn: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 4 },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
+  boxOn: { backgroundColor: C.green, borderColor: C.green },
+  boxTick: { color: "#fff", fontWeight: "900" },
+  optInText: { color: C.ink, flex: 1 },
 });

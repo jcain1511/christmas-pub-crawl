@@ -17,7 +17,7 @@ import { StatusBar } from "expo-status-bar";
 import { duration, mins } from "../../engine/schedule";
 import { PubPicker } from "../PubPicker";
 import { C } from "../theme";
-import { deleteTour, loadDraft, newKey, saveDraft, type Draft, type DraftStop } from "./builderApi";
+import { deleteTour, loadDraft, newKey, saveDraft, tourPeople, type Draft, type DraftStop } from "./builderApi";
 import { REGIONS, REGION_STATIONS, findStation, type RegionStation } from "./regionStations";
 import { Button, Header, Section, Stepper, ui } from "./ui";
 
@@ -46,8 +46,12 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
   const [pubFor, setPubFor] = useState<RegionStation | null>(null);
   const [calendar, setCalendar] = useState(false);
 
+  const [people, setPeople] = useState<{ total: number; with_account: number } | null>(null);
+
   useEffect(() => {
-    if (id) loadDraft(id).then(setDraft, (e) => setLoadError(e instanceof Error ? e.message : "Couldn't open the tour."));
+    if (!id) return;
+    loadDraft(id).then(setDraft, (e) => setLoadError(e instanceof Error ? e.message : "Couldn't open the tour."));
+    tourPeople(id).then(setPeople);
   }, [id]);
 
   const stations = REGION_STATIONS[draft?.region ?? "south-east"];
@@ -261,6 +265,19 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
             </Text>
           </View>
         </Section>
+
+        {draft.id && people && (
+          <Section title="Who's coming">
+            <View style={ui.card}>
+              <Text style={styles.value}>
+                👥 {people.total} {people.total === 1 ? "person has" : "people have"} joined{locked ? "" : " so far"}
+              </Text>
+              <Text style={[ui.hint, { marginTop: 4 }]}>
+                {people.with_account} with an account · the rest joined with the code. (Including you.)
+              </Text>
+            </View>
+          </Section>
+        )}
 
         {draft.id && (draft.shareCode || draft.adminCode) && (
           <Section title="Codes">

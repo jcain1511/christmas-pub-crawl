@@ -34,7 +34,18 @@ type TrainConn = Extract<Connection, { kind: "train" }>;
  */
 const SEEN_KEY = (id: string) => `mtp.seen.${id}`;
 
-export function TourScreen({ crawlId, role, onLeave: leaveApp }: { crawlId: string; role: Role; onLeave: () => void }) {
+export function TourScreen({
+  crawlId,
+  role,
+  onLeave: leaveApp,
+  onBack,
+}: {
+  crawlId: string;
+  role: Role;
+  onLeave: () => void;
+  /** Signed-in accounts: back to My tours (without leaving). */
+  onBack?: () => void;
+}) {
   // Leaving also clears this tour's alerts from the phone.
   const onLeave = leaveApp; // App clears alerts and tells the server
 
@@ -668,6 +679,11 @@ export function TourScreen({ crawlId, role, onLeave: leaveApp }: { crawlId: stri
         })}
 
         <Text style={styles.footer}>🎄 Merry Christmas · drink responsibly · mind the gap 🎅</Text>
+        {onBack && (
+          <Pressable onPress={onBack} style={{ alignSelf: "center", padding: 8 }}>
+            <Text style={styles.linkText}>‹ Back to My tours</Text>
+          </Pressable>
+        )}
         <Pressable onPress={leave} style={{ alignSelf: "center", padding: 8 }}>
           <Text style={styles.linkText}>Leave this tour</Text>
         </Pressable>

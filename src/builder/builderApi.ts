@@ -19,6 +19,17 @@ export async function getAccount(): Promise<Account | null> {
   return { id: u.id, email: u.email };
 }
 
+/** The password rules, each with whether it's met (shown as a live checklist). */
+export function passwordChecks(pw: string): { label: string; ok: boolean }[] {
+  return [
+    { label: "At least 10 characters", ok: pw.length >= 10 },
+    { label: "An upper-case letter", ok: /[A-Z]/.test(pw) },
+    { label: "A lower-case letter", ok: /[a-z]/.test(pw) },
+    { label: "A number", ok: /[0-9]/.test(pw) },
+    { label: "A symbol, like ! ? # or £", ok: /[^A-Za-z0-9\s]/.test(pw) },
+  ];
+}
+
 const validEmail = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 
 /**
@@ -41,14 +52,19 @@ export async function signInWithPassword(email: string, password: string): Promi
  * Create an account. Returns the account if it's ready straight away, or null
  * if Supabase has emailed a confirmation link that needs tapping first.
  */
-export async function createAccount(email: string, password: string): Promise<Account | null> {
+export async function createAccount(email: string, password: string, marketingOptIn: boolean): Promise<Account | null> {
   const clean = email.trim().toLowerCase();
   if (!validEmail(clean)) throw new Error("Please enter a valid email address.");
-  if (password.length < 8) throw new Error("Use at least 8 characters for your password.");
-  const { data, error } = await supabase.auth.signUp({ email: clean, password });
+  if (passwordChecks(password).some((c) => !c.ok)) throw new Error("Your password doesn't meet all the rules yet.");
+  const { data, error } = await supabase.auth.signUp({
+    email: clean,
+    password,
+    options: { data: { marketing_opt_in: marketingOptIn } },
+  });
   if (error) {
     if (/registered|exists/i.test(error.message)) throw new Error("There's already an account with that email. Sign in instead.");
     if (/rate|seconds|too many/i.test(error.message)) throw new Error("Please wait a minute and try again.");
+    if (/password/i.test(error.message)) throw new Error(error.message);
     if (/not authori[sz]ed/i.test(error.message)) throw new Error("While we're testing, accounts can only be made with team email addresses.");
     throw new Error(error.message || "Couldn't create the account. Try again.");
   }
@@ -67,8 +83,25 @@ export interface TourSummary {
   region: string | null;
   status: string;
   share_code: string;
-  admin_code: string;
+  admin_code: string | null;
   stops: number;
+  role: "admin" | "member";
+  is_owner: boolean;
+  people: number | null; // organisers only
+}
+
+/** Leave a tour you joined. Before its date you're taken off; after, it stays counted but leaves your list. */
+export async function leaveMyTour(id: string): Promise<void> {
+  const { error } = await supabase.rpc("leave_my_tour", { p_crawl: id });
+  if (error) throw new Error(/own/i.test(error.message) ? "It's your tour, so delete it instead." : "Couldn't leave the tour. Try again.");
+}
+
+/** Organisers: how many people have joined. */
+export async function tourPeople(id: string): Promise<{ total: number; with_account: number; admins: number } | null> {
+  const { data, error } = await supabase.rpc("tour_people", { p_crawl: id });
+  if (error) return null;
+  const row = (Array.isArray(data) ? data[0] : data) as { total: number; with_account: number; admins: number } | undefined;
+  return row ?? null;
 }
 
 export async function myTours(): Promise<TourSummary[]> {

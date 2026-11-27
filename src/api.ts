@@ -32,6 +32,16 @@ export async function getJoined(): Promise<Joined | null> {
   }
 }
 
+/** Open this tour next time the app starts (used when opening a tour from My tours). */
+export async function rememberJoined(j: Joined): Promise<void> {
+  await AsyncStorage.setItem(JOINED_KEY, JSON.stringify(j));
+}
+
+/** Stop opening straight into a tour, without leaving it (back to My tours). */
+export async function forgetJoined(): Promise<void> {
+  await AsyncStorage.removeItem(JOINED_KEY);
+}
+
 /** Enter a tour code. The admin code makes you admin; the group code, a member. */
 export async function joinWithCode(code: string): Promise<Joined> {
   const clean = code.trim().toUpperCase().replace(/\s+/g, "");
@@ -76,8 +86,9 @@ export async function leaveTour(crawlId?: string): Promise<void> {
     ]).catch(() => {});
   }
   await AsyncStorage.removeItem(JOINED_KEY);
-  // Start fresh next time (a stale sign-in can't join anything).
-  await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+  // Code-only sign-ins start fresh next time (a stale one can't join anything).
+  // A proper account stays signed in.
+  if (s.session?.user.is_anonymous !== false) await supabase.auth.signOut({ scope: "local" }).catch(() => {});
 }
 
 /** The copy of the tour saved on this phone last time, if any. */

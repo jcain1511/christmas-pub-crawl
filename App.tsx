@@ -1,8 +1,9 @@
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
-import { getJoined, leaveTour, type Joined } from "./src/api";
+import { forgetJoined, getJoined, leaveTour, rememberJoined, type Joined } from "./src/api";
 import { clearAllAlerts } from "./src/notifications";
 import { BuilderApp } from "./src/builder/BuilderApp";
+import { getAccount } from "./src/builder/builderApi";
 import { CodeScreen } from "./src/CodeScreen";
 import { LoadingScreen } from "./src/LoadingScreen";
 import { TourScreen } from "./src/TourScreen";
@@ -13,11 +14,16 @@ import { TourScreen } from "./src/TourScreen";
  * 1. Nothing is shown until a tour code is entered (CodeScreen).
  * 2. The admin code opens the tour as admin; the group code, read-only.
  * 3. The phone remembers the tour, so next time it opens straight to it.
+ *
+ * Builder preview (hidden code): sign in to build tours; tours you join while
+ * signed in also appear under My tours.
  */
 export default function App() {
   const [joined, setJoined] = useState<Joined | null | undefined>(undefined);
   // The tour builder preview, opened with a hidden code on the code screen.
-  const [builder, setBuilder] = useState(false);
+  const [builder, setBuilder] = useState<null | "landing" | "tours">(null);
+  // Signed in with a proper account (not just a tour code)?
+  const [hasAccount, setHasAccount] = useState(false);
 
   useEffect(() => {
     getJoined().then((j) => {
@@ -25,6 +31,7 @@ export default function App() {
       if (!j) clearAllAlerts();
       setJoined(j);
     });
+    getAccount().then((a) => setHasAccount(!!a));
   }, []);
 
   const handleLeave = useCallback(async () => {
@@ -32,20 +39,30 @@ export default function App() {
     await clearAllAlerts();
     await leaveTour(crawlId);
     setJoined(null);
-  }, [joined]);
+    if (hasAccount) setBuilder("tours");
+  }, [joined, hasAccount]);
+
+  // Accounts: back to My tours without leaving the tour.
+  const handleBack = useCallback(async () => {
+    await clearAllAlerts();
+    await forgetJoined();
+    setJoined(null);
+    setBuilder("tours");
+  }, []);
 
   if (joined === undefined) {
-    return (
-      <LoadingScreen />
-    );
+    return <LoadingScreen />;
   }
 
   if (!joined && builder) {
     return (
       <BuilderApp
-        onExit={() => setBuilder(false)}
+        start={builder}
+        onExit={() => setBuilder(null)}
+        onAccount={(a) => setHasAccount(!!a)}
         onJoined={(j) => {
-          setBuilder(false);
+          rememberJoined(j);
+          setBuilder(null);
           setJoined(j);
         }}
       />
@@ -56,7 +73,7 @@ export default function App() {
     return (
       <>
         <StatusBar style="light" />
-        <CodeScreen onJoined={setJoined} onBuilder={() => setBuilder(true)} />
+        <CodeScreen onJoined={setJoined} onBuilder={() => setBuilder("landing")} />
       </>
     );
   }
@@ -67,6 +84,7 @@ export default function App() {
       crawlId={joined.crawlId}
       role={joined.role}
       onLeave={handleLeave}
+      onBack={hasAccount ? handleBack : undefined}
     />
   );
 }
