@@ -588,7 +588,14 @@ function MyTours(props: {
               {t.stops} {t.stops === 1 ? "pub" : "pubs"}
               {t.people != null ? ` · ${peopleLabel(t.people)}` : ""}
             </Text>
-            <Text style={styles.todayOpen}>Open the tour ›</Text>
+            <View style={styles.codes}>
+              <Text style={styles.codeChip}>Group code {t.share_code}</Text>
+              <Pressable onPress={() => share(t)} hitSlop={8}>
+                <Text style={styles.shareLink}>Share</Text>
+              </Pressable>
+              <View style={{ flex: 1 }} />
+              <Text style={styles.todayOpen}>Open the tour ›</Text>
+            </View>
           </Pressable>
         ))}
 
@@ -691,7 +698,7 @@ const styles = StyleSheet.create({
   twoButtons: { flexDirection: "row", gap: 10 },
   todayCard: { borderWidth: 3, borderColor: C.gold, backgroundColor: C.goldSoft },
   todayKicker: { color: C.amber, fontWeight: "900", letterSpacing: 1, fontSize: 12, marginBottom: 2 },
-  todayOpen: { color: C.red, fontWeight: "900", marginTop: 8, textAlign: "right" },
+  todayOpen: { color: C.red, fontWeight: "900" },
   helloText: { fontSize: 20, fontWeight: "800", color: C.ink },
   checks: { backgroundColor: C.card, borderRadius: 12, padding: 12, gap: 4 },
   check: { color: C.muted, ...ui.tabular },

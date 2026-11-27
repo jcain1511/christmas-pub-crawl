@@ -171,6 +171,7 @@ export interface Person {
   role: "admin" | "member";
   is_you: boolean;
   has_account: boolean;
+  left_at?: string | null; // left before the tour date
 }
 
 /** Organisers: everyone on the tour, by name. */

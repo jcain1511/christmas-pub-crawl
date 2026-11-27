@@ -553,7 +553,7 @@ export function TourScreen({
                 style={[styles.cog, styles.headerShareBtn]}
                 accessibilityLabel="Share the tour code"
               >
-                <Text style={styles.headerShareText}>Share</Text>
+                <ShareIcon />
               </Pressable>
             ) : null}
             {isAdmin && (
@@ -773,7 +773,9 @@ export function TourScreen({
             <Text style={styles.backBtnText}>‹  My tours</Text>
           </Pressable>
         )}
-        {!preview && (
+        {/* Organisers go back to their tours; only people who joined with the code leave.
+            (Code-only organisers, with no My tours, can still leave.) */}
+        {!preview && (role === "member" || !onBack) && (
           <Pressable onPress={leave} style={{ alignSelf: "center", padding: 8 }}>
             <Text style={styles.linkText}>Leave this tour</Text>
           </Pressable>
@@ -988,6 +990,18 @@ function TimeBlock({ label, value, was }: { label: string; value: number | null;
   );
 }
 
+/** iPhone-style share icon (a box with an arrow out of the top), drawn with plain shapes. */
+function ShareIcon() {
+  return (
+    <View style={{ width: 20, height: 22, alignItems: "center" }}>
+      <View style={styles.shareBox} />
+      <View style={styles.shareGap} />
+      <View style={styles.shareArrowStem} />
+      <View style={styles.shareArrowHead} />
+    </View>
+  );
+}
+
 /** The end of a tour with a train home: back where you started. */
 function EndCard({ name, home, arrive }: { name: string; home: boolean; arrive: number | null }) {
   return (
@@ -1180,8 +1194,11 @@ const styles = StyleSheet.create({
   cogOpen: { backgroundColor: C.green },
   cogText: { fontSize: 20 },
   headerButtons: { flexDirection: "row", alignItems: "center", gap: 8 },
-  headerShareBtn: { width: undefined, paddingHorizontal: 14 },
-  headerShareText: { color: "#fff", fontWeight: "800", fontSize: 14 },
+  headerShareBtn: {},
+  shareArrowHead: { position: "absolute", top: 1, width: 8, height: 8, borderLeftWidth: 2, borderTopWidth: 2, borderColor: "#fff", transform: [{ rotate: "45deg" }] },
+  shareArrowStem: { position: "absolute", top: 1, width: 2, height: 12, backgroundColor: "#fff" },
+  shareBox: { position: "absolute", bottom: 0, width: 16, height: 12, borderWidth: 2, borderColor: "#fff", borderRadius: 3 },
+  shareGap: { position: "absolute", bottom: 8, width: 6, height: 4, backgroundColor: C.redDark },
   backBtn: { alignSelf: "center", backgroundColor: C.card, borderRadius: 22, paddingHorizontal: 22, paddingVertical: 11, marginTop: 8, borderWidth: 1.5, borderColor: C.line },
   backBtnText: { color: C.ink, fontWeight: "800", fontSize: 15 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14 },

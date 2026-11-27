@@ -534,10 +534,19 @@ function SharePage({
             <Text style={[ui.hint, { marginTop: 4 }]}>
               {people.total <= 1 ? "Share the group code and everyone who joins shows up here." : "Everyone who's joined:"}
             </Text>
+            {peopleList.some((p) => p.left_at) && (
+              <Text style={[ui.hint, { marginTop: 10 }]}>
+                👋 Left:{" "}
+                {peopleList
+                  .filter((p) => p.left_at)
+                  .map((p) => p.name)
+                  .join(", ")}
+              </Text>
+            )}
             {people.total > 1 && (
               <View style={styles.names}>
                 {peopleList
-                  .filter((p) => !p.is_you)
+                  .filter((p) => !p.is_you && !p.left_at)
                   .map((p, i) => (
                     <Text key={i} style={styles.nameChip}>
                       {p.role === "admin" ? "🤝 " : "🍺 "}
