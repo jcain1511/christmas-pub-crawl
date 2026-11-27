@@ -1,6 +1,7 @@
 import { supabase } from "../supabase";
 import type { ChosenTrain } from "./legs";
 import type { TrainOption } from "./planner";
+import { tourRows } from "./tourRows";
 import type { RegionId } from "./regionStations";
 
 /**
@@ -54,14 +55,20 @@ export async function signInWithPassword(email: string, password: string): Promi
  * Create an account. Returns the account if it's ready straight away, or null
  * if Supabase has emailed a confirmation link that needs tapping first.
  */
-export async function createAccount(email: string, password: string, marketingOptIn: boolean): Promise<Account | null> {
+export async function createAccount(
+  email: string,
+  password: string,
+  marketingOptIn: boolean,
+  name: string
+): Promise<Account | null> {
   const clean = email.trim().toLowerCase();
+  if (!name.trim()) throw new Error("Please tell us your name.");
   if (!validEmail(clean)) throw new Error("Please enter a valid email address.");
   if (passwordChecks(password).some((c) => !c.ok)) throw new Error("Your password doesn't meet all the rules yet.");
   const { data, error } = await supabase.auth.signUp({
     email: clean,
     password,
-    options: { data: { marketing_opt_in: marketingOptIn } },
+    options: { data: { marketing_opt_in: marketingOptIn, name: name.trim() } },
   });
   if (error) {
     if (/registered|exists/i.test(error.message)) throw new Error("There's already an account with that email. Sign in instead.");
@@ -143,14 +150,40 @@ export interface Draft {
   /** Trains picked per journey (see legs.ts). */
   trains: Record<string, ChosenTrain>;
   isOwner: boolean;
+  /** Every journey has a train saved, so the tour-day view works. */
+  ready?: boolean;
   shareCode?: string;
   adminCode?: string;
 }
 
 export interface Organiser {
-  email: string;
+  name: string;
   is_owner: boolean;
   is_you: boolean;
+}
+
+export interface Person {
+  name: string;
+  role: "admin" | "member";
+  is_you: boolean;
+  has_account: boolean;
+}
+
+/** Organisers: everyone on the tour, by name. */
+export async function tourPeopleList(id: string): Promise<Person[]> {
+  const { data, error } = await supabase.rpc("tour_people_list", { p_crawl: id });
+  return error ? [] : ((data ?? []) as Person[]);
+}
+
+/** Your name on your account (null if not set yet). */
+export async function myName(): Promise<string | null> {
+  const { data, error } = await supabase.rpc("my_name");
+  return error ? null : ((data as string | null) ?? null);
+}
+
+export async function setMyName(name: string): Promise<void> {
+  const { error } = await supabase.rpc("set_my_name", { p_name: name.trim() });
+  if (error) throw new Error("Couldn't save your name. Try again.");
 }
 
 export async function tourOrganisers(id: string): Promise<Organiser[]> {
@@ -172,7 +205,7 @@ export async function loadDraft(id: string): Promise<Draft> {
       return supabase.from("crawls").select("id,owner_id,name,crawl_date,region,finish_by,share_code").eq("id", id).single();
     return full;
   };
-  const [crawl, nodes, codes] = await Promise.all([
+  const [crawl, nodes, codes, conns] = await Promise.all([
     crawlRow(),
     supabase
       .from("crawl_nodes")
@@ -180,6 +213,7 @@ export async function loadDraft(id: string): Promise<Draft> {
       .eq("crawl_id", id)
       .order("position"),
     supabase.rpc("crawl_admin_code", { p_crawl: id }),
+    supabase.from("crawl_connections").select("id", { count: "exact", head: true }).eq("crawl_id", id),
   ]);
   if (crawl.error || nodes.error) throw new Error("Couldn't open that tour. Check your signal and try again.");
   const c = crawl.data as {
@@ -220,6 +254,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     adminCode: (codes.data as string | null) ?? undefined,
     trains: c.planned_trains ?? {},
     isOwner: !!c.owner_id && c.owner_id === sess.session?.user.id,
+    ready: (conns.count ?? 0) > 0,
     stops: rows
       .filter((n) => n.type === "pub")
       .map((n) => ({
@@ -287,33 +322,19 @@ export async function saveDraft(d: Draft): Promise<Draft> {
     stops.push({ ...s, venueId: (data as { id: string }).id });
   }
 
-  // The stops: simplest to replace them all.
-  const del = await supabase.from("crawl_nodes").delete().eq("crawl_id", id);
-  if (del.error) throw new Error("Couldn't save the stops. Try again.");
+  // The stops and journeys: simplest to replace them all.
+  const del = await supabase.from("crawl_connections").delete().eq("crawl_id", id);
+  const delNodes = await supabase.from("crawl_nodes").delete().eq("crawl_id", id);
+  if (del.error || delNodes.error) throw new Error("Couldn't save the stops. Try again.");
   const { data: st } = await supabase.from("stations").select("crs,name").eq("crs", d.startCrs).single();
-  const rows = [
-    {
-      crawl_id: id,
-      position: 0,
-      type: "origin",
-      label: (st as { name: string } | null)?.name ?? d.startCrs,
-      station_crs: d.startCrs,
-      available_from: d.startTime,
-    },
-    ...stops.map((s, i) => ({
-      crawl_id: id,
-      position: i + 1,
-      type: "pub",
-      label: s.pubName,
-      venue_id: s.venueId,
-      station_crs: s.crs,
-      default_stay_min: s.stay,
-      walk_from_min: s.walkFrom,
-      walk_to_min: s.walkTo,
-    })),
-  ];
-  const ins = await supabase.from("crawl_nodes").insert(rows);
+  const startName = (st as { name: string } | null)?.name ?? d.startCrs;
+  const { nodes, connections } = tourRows(d, stops, startName);
+  const ins = await supabase.from("crawl_nodes").insert(nodes.map((n) => ({ ...n, crawl_id: id })));
   if (ins.error) throw new Error("Couldn't save the stops. Try again.");
+  if (connections.length) {
+    const c = await supabase.from("crawl_connections").insert(connections.map((x) => ({ ...x, crawl_id: id })));
+    if (c.error) throw new Error("Couldn't save the trains. Try again.");
+  }
 
   return loadDraft(id!);
 }

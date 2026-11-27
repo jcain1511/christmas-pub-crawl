@@ -670,7 +670,9 @@ export function TourScreen({
                 }
               }}
             >
-              {node.type === "origin" ? (
+              {node.type === "end" ? (
+                <EndCard name={node.name} arrive={schedule.nodes[i].arrive} />
+              ) : node.type === "origin" ? (
                 <OriginCard
                   node={node}
                   timing={schedule.nodes[i]}
@@ -689,6 +691,8 @@ export function TourScreen({
                   plannedTiming={planned.nodes[i]}
                   inbound={inbound}
                   outbound={outbound}
+                  prevNode={plan.nodes[i - 1]}
+                  nextNode={plan.nodes[i + 1]}
                   names={names}
                   done={!!done[node.id]}
                   isNext={node.id === nextId}
@@ -800,6 +804,8 @@ function StopCard(props: {
   plannedTiming: NodeTiming;
   inbound?: Connection;
   outbound?: Connection;
+  prevNode?: PlanNode;
+  nextNode?: PlanNode;
   names: Record<string, string>;
   done: boolean;
   isNext: boolean;
@@ -807,7 +813,7 @@ function StopCard(props: {
   onToggle: () => void;
   onChoosePub?: () => void;
 }) {
-  const { node, timing, plannedTiming, inbound, outbound, names, done, isNext, canTick, onToggle, onChoosePub } = props;
+  const { node, timing, plannedTiming, inbound, outbound, prevNode, nextNode, names, done, isNext, canTick, onToggle, onChoosePub } = props;
   const arrivalMoved = timing.arrive != null && plannedTiming.arrive != null && timing.arrive !== plannedTiming.arrive;
   const leaveMoved = timing.leave != null && plannedTiming.leave != null && timing.leave !== plannedTiming.leave;
   const toChoose = !node.mapQuery;
@@ -815,7 +821,11 @@ function StopCard(props: {
   const fromStation = inbound?.kind === "train" ? inbound : undefined;
   const toStation = outbound?.kind === "train" ? outbound : undefined;
   // The last stop has no train to catch: stay as long as you like.
+  // (A tour ending with the train home has an "end" stop after it instead.)
   const lastStop = !outbound;
+  // Walks with no train: from the start station, or on to the next pub.
+  const walkIn = inbound?.kind === "walk" && prevNode?.type === "origin" ? inbound : undefined;
+  const walkOn = outbound?.kind === "walk" && nextNode?.type === "pub" ? outbound : undefined;
 
   return (
     <View style={[styles.card, isNext && styles.nextCard, done && styles.doneCard]}>
@@ -880,6 +890,29 @@ function StopCard(props: {
               search={toChoose}
             />
           )}
+          {walkIn && (
+            <WalkLink
+              label="Walk from the station"
+              minutes={walkIn.minutes}
+              station={prevNode!.name}
+              url={mapsUrl(prevNode!.name, node, "to")}
+              search={toChoose}
+            />
+          )}
+          {walkOn && nextNode && (
+            <WalkLink
+              label="Walk to the next pub"
+              minutes={walkOn.minutes}
+              station={nextNode.name}
+              url={
+                node.mapQuery && nextNode.mapQuery
+                  ? "https://www.google.com/maps/dir/?api=1&travelmode=walking" +
+                    `&origin=${encodeURIComponent(node.mapQuery)}&destination=${encodeURIComponent(nextNode.mapQuery)}`
+                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nextNode.mapQuery ?? nextNode.name)}`
+              }
+              search={false}
+            />
+          )}
           {toStation && toStation.walkToStation > 0 && (
             <WalkLink
               label="Walk back to the station"
@@ -907,6 +940,16 @@ function TimeBlock({ label, value, was }: { label: string; value: number | null;
       <Text style={styles.timeLabel}>{label}</Text>
       <Text style={[styles.time, was != null && styles.timeChanged]}>{formatHHMM(value)}</Text>
       {was != null && <Text style={styles.was}>was {formatHHMM(was)}</Text>}
+    </View>
+  );
+}
+
+/** The end of a tour with a train home: back where you started. */
+function EndCard({ name, arrive }: { name: string; arrive: number | null }) {
+  return (
+    <View style={[styles.card, styles.endCard]}>
+      <Text style={styles.pubName}>🏁 Back at {name}</Text>
+      {arrive != null && <Text style={styles.town}>Arriving {formatHHMM(arrive)} · well done, team! 🎉</Text>}
     </View>
   );
 }
@@ -1076,6 +1119,7 @@ const tabular = { fontVariant: ["tabular-nums" as const] };
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
+  endCard: { alignItems: "center", paddingVertical: 18 },
   centre: { alignItems: "center", justifyContent: "center", padding: 24 },
   loadText: { color: C.muted, marginTop: 14, fontSize: 16, textAlign: "center" },
   linkText: { color: C.muted, textDecorationLine: "underline" },

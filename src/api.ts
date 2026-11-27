@@ -42,8 +42,15 @@ export async function forgetJoined(): Promise<void> {
   await AsyncStorage.removeItem(JOINED_KEY);
 }
 
+const NAME_KEY = "mtp.name";
+
+/** The name this phone last joined with (so it only needs typing once). */
+export async function savedName(): Promise<string> {
+  return (await AsyncStorage.getItem(NAME_KEY).catch(() => null)) ?? "";
+}
+
 /** Enter a tour code. The admin code makes you admin; the group code, a member. */
-export async function joinWithCode(code: string): Promise<Joined> {
+export async function joinWithCode(code: string, name?: string): Promise<Joined> {
   const clean = code.trim().toUpperCase().replace(/\s+/g, "");
   if (!clean) throw new Error("Please enter your tour code.");
 
@@ -53,13 +60,16 @@ export async function joinWithCode(code: string): Promise<Joined> {
     if (error) throw new Error("Couldn't connect. Check your signal and try again.");
   }
 
-  let { data, error } = await supabase.rpc("join_crawl", { p_code: clean });
+  const cleanName = name?.trim().slice(0, 40);
+  if (cleanName) AsyncStorage.setItem(NAME_KEY, cleanName).catch(() => {});
+  const args = cleanName ? { p_code: clean, p_name: cleanName } : { p_code: clean };
+  let { data, error } = await supabase.rpc("join_crawl", args);
   if (error && /JWT|sign in first|not authori/i.test(error.message)) {
     // The saved sign-in is no longer valid: get a fresh one and try once more.
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     const again = await supabase.auth.signInAnonymously();
     if (again.error) throw new Error("Couldn't connect. Check your signal and try again.");
-    ({ data, error } = await supabase.rpc("join_crawl", { p_code: clean }));
+    ({ data, error } = await supabase.rpc("join_crawl", args));
   }
   if (error) {
     if (/no crawl/i.test(error.message)) throw new Error("That code doesn't match a tour. Check it and try again.");

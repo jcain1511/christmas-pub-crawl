@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { duration, mins } from "../../engine/schedule";
 import { C } from "../theme";
-import { timetableStatus, trainsBetween, type Draft } from "./builderApi";
+import { timetableStatus, trainsBetween, type Draft, type DraftStop } from "./builderApi";
 import type { ChosenTrain, Leg } from "./legs";
 import { TRAIN_WINDOW_DAYS, hhmm, planTour, trainsOpenOn, type PlannedLeg, type TrainOption } from "./planner";
 import { Button, ui } from "./ui";
@@ -18,11 +18,24 @@ const BUFFER = 5; // minutes on the platform before a train
 const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
+/** Google Maps walking directions between two places (pub positions when we have them). */
+function walkUrl(from: string, to: string) {
+  return (
+    "https://www.google.com/maps/dir/?api=1&travelmode=walking" +
+    `&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}`
+  );
+}
+const placeOf = (s: DraftStop) =>
+  s.lat != null && s.lng != null ? `${s.lat},${s.lng}` : [s.pubName, s.street, s.stationName].filter(Boolean).join(", ");
+const stationOf = (name: string) => `${name} station`;
+
 export function TrainsPage(props: {
   legs: Leg[];
   draft: Draft;
   locked: boolean;
+  dirty: boolean;
   onTrains: (trains: Record<string, ChosenTrain>) => void;
+  onOpenTour?: () => void;
 }) {
   const { legs, draft, locked, onTrains } = props;
   const [options, setOptions] = useState<Record<string, TrainOption[]>>({});
@@ -56,7 +69,15 @@ export function TrainsPage(props: {
       loaded
         ? planTour({
             legs,
-            stops: draft.stops.map((s) => ({ key: s.key, pubName: s.pubName, walkFrom: s.walkFrom, walkTo: s.walkTo, stay: s.stay })),
+            stops: draft.stops.map((s) => ({
+              key: s.key,
+              pubName: s.pubName,
+              lat: s.lat,
+              lng: s.lng,
+              walkFrom: s.walkFrom,
+              walkTo: s.walkTo,
+              stay: s.stay,
+            })),
             startTime: draft.startTime,
             finishBy: draft.finishBy,
             buffer: BUFFER,
@@ -127,8 +148,22 @@ export function TrainsPage(props: {
             return (
               <View key={p.leg.key + i}>
                 {p.leg.kind === "walk" ? (
-                  <Row icon="🚶" title={`Walk to ${p.leg.toPub}`} sub="Same town, no train needed" />
+                  <WalkRow
+                    text={`${mins(p.walkMinutes ?? 5)} walk to ${p.leg.toPub}`}
+                    url={
+                      stopByPub.get(p.leg.fromPub ?? "") && stopByPub.get(p.leg.toPub ?? "")
+                        ? walkUrl(placeOf(stopByPub.get(p.leg.fromPub!)!), placeOf(stopByPub.get(p.leg.toPub!)!))
+                        : undefined
+                    }
+                  />
                 ) : (
+                  <>
+                  {p.leg.fromPub && stopByPub.get(p.leg.fromPub) && (
+                    <WalkRow
+                      text={`${mins(stopByPub.get(p.leg.fromPub)!.walkTo)} walk back to ${p.leg.fromName} station`}
+                      url={walkUrl(placeOf(stopByPub.get(p.leg.fromPub)!), stationOf(p.leg.fromName))}
+                    />
+                  )}
                   <Pressable disabled={locked} onPress={() => setSwap(p)} style={({ pressed }) => [styles.train, p.leg.home && styles.home, pressed && { opacity: 0.7 }]}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.trainTitle}>
@@ -158,6 +193,13 @@ export function TrainsPage(props: {
                       <Text style={ui.error}>No train found for this journey on this day.</Text>
                     )}
                   </Pressable>
+                  {p.leg.toPub && stopByPub.get(p.leg.toPub) && (
+                    <WalkRow
+                      text={`${mins(stopByPub.get(p.leg.toPub)!.walkFrom)} walk from ${p.leg.toName} station`}
+                      url={walkUrl(stationOf(p.leg.toName), placeOf(stopByPub.get(p.leg.toPub)!))}
+                    />
+                  )}
+                  </>
                 )}
                 {p.leg.toPub && (
                   <Row
@@ -179,6 +221,15 @@ export function TrainsPage(props: {
           {plan.homeBy != null && <Row icon="🏁" title={`Back at ${legs[0]?.fromName}`} sub={`By ${hhmm(plan.homeBy)}`} />}
 
           {!locked && unsaved && <Button label="Keep these trains" kind="green" onPress={keepAll} />}
+          {!unsaved && !props.dirty && draft.ready && props.onOpenTour && (
+            <View style={styles.ready}>
+              <Text style={styles.readyText}>✅ Your tour is ready! Everyone with the code sees the tour-day view.</Text>
+              <Button label="👀 Open the tour-day view" kind="green" onPress={props.onOpenTour} />
+            </View>
+          )}
+          {!unsaved && props.dirty && (
+            <Text style={[ui.hint, { textAlign: "center" }]}>Save the tour to make it ready for the day.</Text>
+          )}
           {!locked && Object.keys(draft.trains).length > 0 && (
             <Button label="Suggest them all again" kind="ghost" onPress={() => onTrains({})} />
           )}
@@ -203,6 +254,19 @@ export function TrainsPage(props: {
         />
       )}
     </>
+  );
+}
+
+function WalkRow(props: { text: string; url?: string }) {
+  return (
+    <Pressable
+      disabled={!props.url}
+      onPress={() => props.url && Linking.openURL(props.url)}
+      style={({ pressed }) => [styles.walk, pressed && { opacity: 0.6 }]}
+    >
+      <Text style={styles.walkText}>🚶 {props.text}</Text>
+      {props.url && <Text style={styles.walkLink}>Directions ›</Text>}
+    </Pressable>
   );
 }
 
@@ -302,6 +366,11 @@ const styles = StyleSheet.create({
   warn: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
   warnText: { color: C.amber, fontWeight: "600" },
   credit: { color: C.muted, fontSize: 10, textAlign: "center", marginTop: 6 },
+  walk: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4, paddingLeft: 40, paddingRight: 4 },
+  walkText: { color: C.muted, flex: 1, ...{ fontVariant: ["tabular-nums" as const] } },
+  walkLink: { color: C.green, fontWeight: "800" },
+  ready: { backgroundColor: C.greenSoft, borderRadius: 14, padding: 14, gap: 10 },
+  readyText: { color: C.green, fontWeight: "700" },
   sheetTitle: { fontSize: 20, fontWeight: "800", color: C.red, flex: 1 },
   close: { fontSize: 20, color: C.muted, padding: 4 },
   option: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 2, borderColor: "transparent" },

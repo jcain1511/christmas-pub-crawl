@@ -14,13 +14,15 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { joinWithCode, type Joined } from "../api";
+import { joinWithCode, savedName, type Joined } from "../api";
 import { C } from "../theme";
 import {
   getAccount,
   createAccount,
   leaveMyTour,
+  myName,
   peopleLabel,
+  setMyName,
   myTours,
   passwordChecks,
   signInWithPassword,
@@ -108,7 +110,14 @@ export function BuilderApp(props: {
   }
 
   if (screen.name === "edit" && account) {
-    return <TourEditor id={screen.id} initialPage={screen.page} onBack={() => setScreen({ name: "tours" })} />;
+    return (
+      <TourEditor
+        id={screen.id}
+        initialPage={screen.page}
+        onBack={() => setScreen({ name: "tours" })}
+        onOpenTour={(crawlId) => onJoined({ crawlId, role: "admin" })}
+      />
+    );
   }
 
   return (
@@ -125,14 +134,20 @@ export function BuilderApp(props: {
 
 function Landing(props: { account: Account | null; onExit: () => void; onJoined: (j: Joined) => void; onSignIn: () => void }) {
   const [code, setCode] = useState("");
+  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    savedName().then((n) => n && setName(n));
+  }, []);
 
   const join = async () => {
     setBusy(true);
     setError(null);
     try {
-      props.onJoined(await joinWithCode(code));
+      // Signed in: your account's name is used.
+      if (!props.account && !name.trim()) throw new Error("Please add your name, so the group knows who's coming.");
+      props.onJoined(await joinWithCode(code, props.account ? undefined : name));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
     } finally {
@@ -153,6 +168,22 @@ function Landing(props: { account: Account | null; onExit: () => void; onJoined:
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Going on a tour?</Text>
+          {!props.account && (
+            <TextInput
+              value={name}
+              onChangeText={(t) => {
+                setName(t);
+                setError(null);
+              }}
+              placeholder="Your name"
+              placeholderTextColor="#B9AEA3"
+              autoCapitalize="words"
+              autoComplete="given-name"
+              textContentType="givenName"
+              maxLength={40}
+              style={[ui.input, { marginBottom: 8 }]}
+            />
+          )}
           <TextInput
             value={code}
             onChangeText={(t) => {
@@ -168,7 +199,14 @@ function Landing(props: { account: Account | null; onExit: () => void; onJoined:
             style={styles.code}
           />
           {error ? <Text style={[ui.error, { marginTop: 6 }]}>{error}</Text> : null}
-          <Button label="Join the tour" onPress={join} busy={busy} disabled={!code.trim()} kind="green" style={{ marginTop: 10 }} />
+          <Button
+            label="Join the tour"
+            onPress={join}
+            busy={busy}
+            disabled={!code.trim() || (!props.account && !name.trim())}
+            kind="green"
+            style={{ marginTop: 10 }}
+          />
           <Text style={[ui.hint, { textAlign: "center", marginTop: 8 }]}>No account needed.</Text>
         </View>
 
@@ -190,6 +228,7 @@ function Landing(props: { account: Account | null; onExit: () => void; onJoined:
 
 function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Account) => void }) {
   const [mode, setMode] = useState<"signin" | "create">("signin");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -200,7 +239,7 @@ function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Ac
   const checks = passwordChecks(password);
   const strong = checks.every((c) => c.ok);
   const matches = password.length > 0 && password === confirm;
-  const canSubmit = mode === "signin" ? !!email.trim() && !!password : !!email.trim() && strong && matches;
+  const canSubmit = mode === "signin" ? !!email.trim() && !!password : !!name.trim() && !!email.trim() && strong && matches;
 
   const submit = async () => {
     setBusy(true);
@@ -209,7 +248,7 @@ function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Ac
       if (mode === "signin") {
         onSignedIn(await signInWithPassword(email, password));
       } else {
-        const a = await createAccount(email, password, optIn);
+        const a = await createAccount(email, password, optIn, name);
         if (a) onSignedIn(a);
         else {
           setCheckEmail(true);
@@ -251,6 +290,19 @@ function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Ac
               then come back and sign in.
             </Text>
           </View>
+        )}
+        {mode === "create" && (
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Your name (what your group will see)"
+            placeholderTextColor={C.muted}
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            maxLength={40}
+            style={ui.input}
+          />
         )}
         <TextInput
           value={email}
@@ -331,9 +383,23 @@ function MyTours(props: {
   const [tours, setTours] = useState<TourSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [name, setName] = useState<string | null | undefined>(undefined);
+  const [nameDraft, setNameDraft] = useState("");
+  const [editingName, setEditingName] = useState(false);
+
+  const saveName = async () => {
+    try {
+      await setMyName(nameDraft);
+      setName(nameDraft.trim());
+      setEditingName(false);
+    } catch (e) {
+      Alert.alert("Not saved", e instanceof Error ? e.message : "Try again.");
+    }
+  };
 
   const load = useCallback(async () => {
     setError(null);
+    myName().then(setName);
     try {
       setTours(await myTours());
     } catch (e) {
@@ -395,6 +461,35 @@ function MyTours(props: {
         contentContainerStyle={ui.body}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}
       >
+        {name === null || editingName ? (
+          <View style={ui.card}>
+            <Text style={styles.cardTitle}>{editingName ? "Change your name" : "What should we call you?"}</Text>
+            <Text style={ui.hint}>Your group sees this, never your email.</Text>
+            <TextInput
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder="Your name"
+              placeholderTextColor={C.muted}
+              autoCapitalize="words"
+              maxLength={40}
+              style={[ui.input, { marginVertical: 8 }]}
+            />
+            <Button label="Save" onPress={saveName} disabled={!nameDraft.trim()} />
+          </View>
+        ) : name ? (
+          <View style={styles.hello}>
+            <Text style={styles.helloText}>Hi {name} 👋</Text>
+            <Pressable
+              onPress={() => {
+                setNameDraft(name);
+                setEditingName(true);
+              }}
+              hitSlop={8}
+            >
+              <Text style={styles.shareLink}>Edit</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <Button label="＋  Build a new tour" onPress={() => props.onOpen(null)} kind="green" />
         {error ? <Text style={ui.error}>{error}</Text> : null}
         {!tours && !error ? <ActivityIndicator color={C.red} style={{ marginTop: 20 }} /> : null}
@@ -494,6 +589,8 @@ const styles = StyleSheet.create({
   badgeOwner: { color: "#fff", backgroundColor: C.red },
   badgeAdmin: { color: "#fff", backgroundColor: C.green },
   leaveLink: { color: C.muted, fontWeight: "700" },
+  hello: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  helloText: { fontSize: 20, fontWeight: "800", color: C.ink },
   checks: { backgroundColor: C.card, borderRadius: 12, padding: 12, gap: 4 },
   check: { color: C.muted, ...ui.tabular },
   checkOk: { color: C.green, fontWeight: "700" },

@@ -25,9 +25,11 @@ import {
   saveDraft,
   tourOrganisers,
   tourPeople,
+  tourPeopleList,
   type Draft,
   type DraftStop,
   type Organiser,
+  type Person,
 } from "./builderApi";
 import { keepValidTrains, tourLegs } from "./legs";
 import { TRAIN_WINDOW_DAYS, trainsOpenOn } from "./planner";
@@ -54,10 +56,13 @@ function blank(): Draft {
 export function TourEditor({
   id,
   onBack,
+  onOpenTour,
   initialPage = "stops",
 }: {
   id: string | null;
   onBack: () => void;
+  /** Open the tour-day view (the live tour screen) for this tour. */
+  onOpenTour: (id: string) => void;
   initialPage?: "stops" | "trains" | "share";
 }) {
   const [draft, setDraft] = useState<Draft | null>(id ? null : blank());
@@ -70,6 +75,7 @@ export function TourEditor({
 
   const [people, setPeople] = useState<{ total: number; with_account: number } | null>(null);
   const [organisers, setOrganisers] = useState<Organiser[]>([]);
+  const [peopleList, setPeopleList] = useState<Person[]>([]);
   const [page, setPage] = useState<"stops" | "trains" | "share">(initialPage);
 
   useEffect(() => {
@@ -77,6 +83,7 @@ export function TourEditor({
     loadDraft(id).then(setDraft, (e) => setLoadError(e instanceof Error ? e.message : "Couldn't open the tour."));
     tourPeople(id).then(setPeople);
     tourOrganisers(id).then(setOrganisers);
+    tourPeopleList(id).then(setPeopleList);
   }, [id]);
 
   const stations = REGION_STATIONS[draft?.region ?? "south-east"];
@@ -326,10 +333,19 @@ export function TourEditor({
           </>
         )}
 
-        {page === "trains" && <TrainsPage legs={legs} draft={draft} locked={locked} onTrains={(trains) => update({ trains })} />}
+        {page === "trains" && (
+          <TrainsPage
+            legs={legs}
+            draft={draft}
+            locked={locked}
+            dirty={dirty}
+            onTrains={(trains) => update({ trains })}
+            onOpenTour={draft.id ? () => onOpenTour(draft.id!) : undefined}
+          />
+        )}
 
         {page === "share" && (
-          <SharePage draft={draft} people={people} organisers={organisers} />
+          <SharePage draft={draft} people={people} peopleList={peopleList} organisers={organisers} />
         )}
 
         {!locked && <Button label={draft.id ? "Save changes" : "Save tour"} onPress={save} busy={saving} disabled={!dirty && !!draft.id} />}
@@ -416,10 +432,12 @@ export function TourEditor({
 function SharePage({
   draft,
   people,
+  peopleList,
   organisers,
 }: {
   draft: Draft;
   people: { total: number; with_account: number } | null;
+  peopleList: Person[];
   organisers: Organiser[];
 }) {
   if (!draft.id) {
@@ -450,10 +468,20 @@ function SharePage({
               👥 {peopleLabel(people.total)}
             </Text>
             <Text style={[ui.hint, { marginTop: 4 }]}>
-              {people.total <= 1
-                ? "Share the group code and everyone who joins shows up here."
-                : `${people.with_account} with an account, the rest joined with the code.`}
+              {people.total <= 1 ? "Share the group code and everyone who joins shows up here." : "Everyone who's joined:"}
             </Text>
+            {people.total > 1 && (
+              <View style={styles.names}>
+                {peopleList
+                  .filter((p) => !p.is_you)
+                  .map((p, i) => (
+                    <Text key={i} style={styles.nameChip}>
+                      {p.role === "admin" ? "🤝 " : "🍺 "}
+                      {p.name}
+                    </Text>
+                  ))}
+              </View>
+            )}
           </View>
         </Section>
       )}
@@ -463,7 +491,7 @@ function SharePage({
           {organisers.map((o, i) => (
             <Text key={i} style={[styles.value, { marginBottom: 4 }]}>
               {o.is_owner ? "👑 " : "🤝 "}
-              {o.email}
+              {o.name}
               {o.is_you ? " (you)" : ""}
             </Text>
           ))}
@@ -595,8 +623,10 @@ function CalendarSheet(props: { value: string; min: string; onPick: (d: string) 
             const off = v < props.min;
             const on = v === props.value;
             return (
-              <Pressable key={i} disabled={off} onPress={() => props.onPick(v)} style={[styles.cell, on && styles.cellOn]}>
-                <Text style={[styles.dayNum, off && { color: C.line }, on && { color: "#fff" }]}>{d.getDate()}</Text>
+              <Pressable key={i} disabled={off} onPress={() => props.onPick(v)} style={styles.cell}>
+                <View style={[styles.dayCircle, on && styles.cellOn]}>
+                  <Text style={[styles.dayNum, off && { color: C.line }, on && { color: "#fff" }]}>{d.getDate()}</Text>
+                </View>
               </Pressable>
             );
           })}
@@ -614,6 +644,8 @@ const styles = StyleSheet.create({
   tabText: { color: "#F6D7D7", fontWeight: "800" },
   tabTextOn: { color: C.red },
   homeCard: { borderWidth: 2, borderColor: C.gold },
+  names: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
+  nameChip: { backgroundColor: C.greenSoft, color: C.green, fontWeight: "700", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, overflow: "hidden" },
   trainStatus: { marginTop: 8, color: C.amber, fontWeight: "700" },
   trainChosen: { color: C.green },
   code: { fontSize: 22, fontWeight: "900", letterSpacing: 2, color: C.ink, ...ui.tabular },
@@ -639,8 +671,9 @@ const styles = StyleSheet.create({
   credit: { color: C.muted, fontSize: 10, textAlign: "center", marginTop: 6, marginBottom: 30 },
   monthArrow: { fontSize: 30, color: C.red, paddingHorizontal: 12 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
-  cell: { width: `${100 / 7}%`, aspectRatio: 1, alignItems: "center", justifyContent: "center", borderRadius: 30 },
+  cell: { width: `${100 / 7}%`, aspectRatio: 1, alignItems: "center", justifyContent: "center" },
+  dayCircle: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   cellOn: { backgroundColor: C.red },
-  dayHead: { color: C.muted, fontWeight: "800", textAlign: "center", textAlignVertical: "center" },
+  dayHead: { color: C.muted, fontWeight: "800", textAlign: "center", aspectRatio: undefined, height: 28 },
   dayNum: { color: C.ink, fontWeight: "700", fontSize: 16 },
 });

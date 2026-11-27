@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tourLegs } from "./legs";
-import { hhmm, planTour, toMin, type TrainOption } from "./planner";
+import { hhmm, planTour, toMin, walkBetween, type TrainOption } from "./planner";
 
 const t = (dep: string, arr: string): TrainOption => ({ uid: dep, dep: toMin(dep), arr: toMin(arr), minutes: 0, dest: null, isBus: false });
 const AFK = { crs: "AFK", stationName: "Ashford" };
@@ -50,5 +50,19 @@ describe("planTour", () => {
     const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: {}, options: { "AFK>TBW": [] } });
     expect(p.legs[0].train).toBeNull();
     expect(p.legs).toHaveLength(3);
+  });
+});
+
+describe("walkBetween", () => {
+  it("uses the pubs' positions", () => {
+    // ~500 m apart → 500 × 1.3 / 80 ≈ 8 mins
+    const a = { key: "a", pubName: "A", lat: 50.95, lng: 0.73, walkFrom: 3, walkTo: 3, stay: 60 };
+    const b = { key: "b", pubName: "B", lat: 50.9545, lng: 0.73, walkFrom: 3, walkTo: 3, stay: 60 };
+    expect(walkBetween(a, b)).toBe(8);
+  });
+  it("falls back to the station walks without positions", () => {
+    const a = { key: "a", pubName: "A", walkFrom: 4, walkTo: 6, stay: 60 };
+    const b = { key: "b", pubName: "B", walkFrom: 8, walkTo: 2, stay: 60 };
+    expect(walkBetween(a, b)).toBe(7);
   });
 });

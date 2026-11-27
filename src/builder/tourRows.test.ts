@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import type { Draft, DraftStop } from "./builderApi";
+import { tourRows } from "./tourRows";
+
+const stop = (key: string, crs: string, pubName: string, extra: Partial<DraftStop> = {}): DraftStop => ({
+  key, venueId: `v-${key}`, crs, stationName: crs, pubName, street: null, lat: null, lng: null, osmId: null,
+  walkFrom: 5, walkTo: 6, stay: 60, ...extra,
+});
+const draft = (stops: DraftStop[], trains: Draft["trains"]): Draft => ({
+  id: "x", name: "T", date: "2026-12-20", region: "south-east", startCrs: "AFK", startTime: "11:00", finishBy: "23:00",
+  stops, trains, isOwner: true,
+});
+
+describe("tourRows", () => {
+  const stops = [stop("a", "TBW", "Opera House"), stop("b", "RYE", "Waterworks"), stop("c", "RYE", "Ship Inn")];
+  const trains = {
+    "AFK>TBW": { dep: "11:10", arr: "12:00" },
+    "TBW>RYE": { dep: "13:40", arr: "14:40" },
+    "home:RYE>AFK": { dep: "22:30", arr: "22:52" },
+  };
+
+  it("writes start, pubs and back-at-the-start, with trains and a walk", () => {
+    const { nodes, connections } = tourRows(draft(stops, trains), stops, "Ashford International");
+    expect(nodes.map((n) => n.type)).toEqual(["origin", "pub", "pub", "pub", "end"]);
+    expect(connections.map((c) => c.kind)).toEqual(["train", "train", "walk", "train"]);
+    expect(connections[0]).toMatchObject({ from_crs: "AFK", to_crs: "TBW", walk_to_station: 0, walk_from_station: 5 });
+    expect(connections[1]).toMatchObject({ walk_to_station: 6, walk_from_station: 5, scheduled_dep: "13:40" });
+    expect(connections[3]).toMatchObject({ from_crs: "RYE", to_crs: "AFK", walk_from_station: 0, is_last_train_home: true });
+  });
+
+  it("writes no journeys until every train is chosen", () => {
+    const { nodes, connections } = tourRows(draft(stops, { "AFK>TBW": trains["AFK>TBW"] }), stops, "Ashford International");
+    expect(nodes).toHaveLength(5);
+    expect(connections).toHaveLength(0);
+  });
+
+  it("a first pub at the start station is a walk", () => {
+    const s = [stop("a", "AFK", "County Hotel"), stop("b", "RYE", "Waterworks")];
+    const { connections } = tourRows(draft(s, { "AFK>RYE": { dep: "12:00", arr: "12:22" }, "home:RYE>AFK": { dep: "22:00", arr: "22:22" } }), s, "Ashford");
+    expect(connections.map((c) => c.kind)).toEqual(["walk", "train", "train"]);
+    expect(connections[0]).toMatchObject({ walk_minutes: 5 });
+  });
+});

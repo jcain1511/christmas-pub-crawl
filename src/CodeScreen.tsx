@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { joinWithCode, type Joined } from "./api";
+import { joinWithCode, savedName, type Joined } from "./api";
 import { C } from "./theme";
 
 /** Opens the tour builder preview instead of joining a tour. */
@@ -18,6 +18,10 @@ const BUILDER_CODE = "JODIE-TEST";
 /** First screen: nothing about any tour is shown until a valid code is entered. */
 export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => void; onBuilder?: () => void }) {
   const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  useEffect(() => {
+    savedName().then((n) => n && setName(n));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +35,8 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
     setBusy(true);
     setError(null);
     try {
-      onJoined(await joinWithCode(code));
+      if (!name.trim()) throw new Error("Please add your name, so the group knows who's coming.");
+      onJoined(await joinWithCode(code, name));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
     } finally {
@@ -48,7 +53,24 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
         <Text style={styles.subtitle}>Your pub tour, live on the day</Text>
 
         <View style={styles.card}>
-          <Text style={styles.label}>Please enter your tour code</Text>
+          <Text style={styles.label}>Your name</Text>
+          <TextInput
+            value={name}
+            onChangeText={(t) => {
+              setName(t);
+              setError(null);
+            }}
+            placeholder="e.g. Jodie"
+            placeholderTextColor="#B9AEA3"
+            autoCapitalize="words"
+            autoComplete="given-name"
+            textContentType="givenName"
+            maxLength={40}
+            returnKeyType="next"
+            style={[styles.input, styles.nameInput]}
+            accessibilityLabel="Your name"
+          />
+          <Text style={[styles.label, { marginTop: 14 }]}>Please enter your tour code</Text>
           <TextInput
             value={code}
             onChangeText={(t) => {
@@ -68,8 +90,8 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
           {error && <Text style={styles.error}>{error}</Text>}
           <Pressable
             onPress={submit}
-            disabled={busy || !code.trim()}
-            style={({ pressed }) => [styles.btn, (busy || !code.trim()) && styles.btnDisabled, pressed && { opacity: 0.8 }]}
+            disabled={busy || !code.trim() || !name.trim()}
+            style={({ pressed }) => [styles.btn, (busy || !code.trim() || !name.trim()) && styles.btnDisabled, pressed && { opacity: 0.8 }]}
           >
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Join the tour 🎄</Text>}
           </Pressable>
@@ -103,6 +125,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   inputError: { borderColor: C.red },
+  nameInput: { fontSize: 18, letterSpacing: 0, fontWeight: "600" },
   error: { color: C.red, marginTop: 8, fontWeight: "600" },
   btn: { backgroundColor: C.green, borderRadius: 12, paddingVertical: 15, alignItems: "center", marginTop: 14 },
   btnDisabled: { opacity: 0.5 },

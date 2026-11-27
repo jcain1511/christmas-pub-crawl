@@ -23,6 +23,8 @@ export interface TrainOption {
 export interface PlanStop {
   key: string;
   pubName: string;
+  lat?: number | null;
+  lng?: number | null;
   walkFrom: number; // station → pub
   walkTo: number; // pub → station
   stay: number; // how long they'd like
@@ -35,6 +37,23 @@ export interface PlannedLeg {
   readyAt: number; // earliest you could be on the platform
   tooEarly: boolean; // chosen train leaves before you could get there
   late: boolean; // train home leaves after the finish time
+  walkMinutes?: number; // walks between two pubs (no train)
+}
+
+/**
+ * Walking minutes between two pubs from their map positions (streets aren't
+ * straight: ~30% extra, at ~80 m a minute). Falls back to the average of
+ * their station walks when a pub was typed in without a position.
+ */
+export function walkBetween(a: PlanStop, b: PlanStop): number {
+  if (a.lat != null && a.lng != null && b.lat != null && b.lng != null) {
+    const rad = (d: number) => (d * Math.PI) / 180;
+    const h =
+      Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+    const metres = 2 * 6371000 * Math.asin(Math.sqrt(h));
+    return Math.max(2, Math.round((metres * 1.3) / 80));
+  }
+  return Math.max(2, Math.round((a.walkTo + b.walkFrom) / 2));
 }
 
 export interface PlannedStop {
@@ -99,13 +118,13 @@ export function planTour(args: {
     const toStop = leg.toPub ? byPub.get(leg.toPub) : undefined;
 
     if (leg.kind === "walk") {
-      const walk = Math.max(2, Math.round(((fromStop?.walkTo ?? 5) + (toStop?.walkFrom ?? 5)) / 2));
+      const walk = fromStop && toStop ? walkBetween(fromStop, toStop) : 5;
       const leave = at;
       closeStop(stopKeyFor(currentPub), arriveAtPub, leave);
       arriveAtPub = leave + walk;
       currentPub = toStop?.pubName;
       at = arriveAtPub + (toStop?.stay ?? 60);
-      planned.push({ leg, train: null, chosen: false, readyAt: leave, tooEarly: false, late: false });
+      planned.push({ leg, train: null, chosen: false, readyAt: leave, tooEarly: false, late: false, walkMinutes: walk });
       continue;
     }
 
