@@ -50,3 +50,14 @@ describe("keepValidTrains", () => {
     expect(keepValidTrains(trains, legs).kept).toEqual(trains);
   });
 });
+
+describe("finishing somewhere else", () => {
+  it("the last train goes to the finish station", () => {
+    const legs = tourLegs(AFK, [pub("RYE", "Rye", "W")], { crs: "HGS", stationName: "Hastings" });
+    expect(legs.at(-1)).toMatchObject({ fromCrs: "RYE", toCrs: "HGS", home: true, key: "home:RYE>HGS" });
+  });
+  it("no last train if the last pub is at the finish station", () => {
+    const legs = tourLegs(AFK, [pub("HGS", "Hastings", "W")], { crs: "HGS", stationName: "Hastings" });
+    expect(legs.filter((l) => l.home)).toHaveLength(0);
+  });
+});

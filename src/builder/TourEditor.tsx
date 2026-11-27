@@ -50,7 +50,7 @@ const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function blank(): Draft {
-  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, startTime: "11:00", finishBy: "23:00", stops: [], trains: {}, isOwner: true };
+  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", stops: [], trains: {}, isOwner: true };
 }
 
 export function TourEditor({
@@ -69,7 +69,7 @@ export function TourEditor({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [picking, setPicking] = useState<null | "start" | "stop">(null);
+  const [picking, setPicking] = useState<null | "start" | "stop" | "finish">(null);
   const [pubFor, setPubFor] = useState<RegionStation | null>(null);
   const [calendar, setCalendar] = useState(false);
 
@@ -100,11 +100,16 @@ export function TourEditor({
    * Any change to the stops' order or stations goes through here: trains for
    * journeys that no longer exist are cleared, after a warning.
    */
-  const changeStops = (stops: DraftStop[], startCrs: string | null = draft!.startCrs) => {
+  const changeStops = (stops: DraftStop[], startCrs: string | null = draft!.startCrs, endCrs: string | null = draft!.endCrs) => {
     const startSt = startCrs ? findStation(startCrs) : undefined;
-    const legs = tourLegs(startSt ? { crs: startSt.crs, stationName: startSt.name } : null, stops);
+    const endSt = endCrs ? findStation(endCrs) : undefined;
+    const legs = tourLegs(
+      startSt ? { crs: startSt.crs, stationName: startSt.name } : null,
+      stops,
+      endSt ? { crs: endSt.crs, stationName: endSt.name } : null
+    );
     const { kept, dropped } = keepValidTrains(draft!.trains, legs);
-    const apply = () => update({ stops, startCrs, trains: kept });
+    const apply = () => update({ stops, startCrs, endCrs, trains: kept });
     if (!dropped) return apply();
     Alert.alert(
       "This changes the train journeys",
@@ -181,7 +186,12 @@ export function TourEditor({
   }
 
   const start = draft.startCrs ? findStation(draft.startCrs) : undefined;
-  const legs = tourLegs(start ? { crs: start.crs, stationName: start.name } : null, draft.stops);
+  const finish = draft.endCrs ? findStation(draft.endCrs) : undefined;
+  const legs = tourLegs(
+    start ? { crs: start.crs, stationName: start.name } : null,
+    draft.stops,
+    finish ? { crs: finish.crs, stationName: finish.name } : null
+  );
 
   return (
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -258,6 +268,22 @@ export function TourEditor({
             onMinus={() => update({ startTime: toHHMM((toMin(draft.startTime) + 1440 - 15) % 1440) })}
             onPlus={() => update({ startTime: toHHMM((toMin(draft.startTime) + 15) % 1440) })}
           />
+          <Pressable
+            disabled={locked}
+            onPress={() => (draft.endCrs ? changeStops(draft.stops, draft.startCrs, null) : setPicking("finish"))}
+            style={styles.tickRow}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!draft.endCrs }}
+          >
+            <View style={[styles.box, draft.endCrs && styles.boxOn]}>{draft.endCrs && <Text style={styles.boxTick}>✓</Text>}</View>
+            <Text style={styles.value}>Finish somewhere different</Text>
+          </Pressable>
+          {finish && (
+            <Pressable disabled={locked} onPress={() => setPicking("finish")} style={[ui.card, styles.rowBetween]}>
+              <Text style={styles.value}>🏁 Finish at {finish.name}</Text>
+              {!locked && <Text style={styles.change}>Change</Text>}
+            </Pressable>
+          )}
           <Stepper
             label="Finish by"
             value={draft.finishBy}
@@ -295,8 +321,8 @@ export function TourEditor({
                   label="🍺 Time in the pub"
                   value={duration(s.stay)}
                   disabled={locked}
-                  onMinus={() => updateStop(s.key, { stay: Math.max(15, s.stay - 15) })}
-                  onPlus={() => updateStop(s.key, { stay: Math.min(240, s.stay + 15) })}
+                  onMinus={() => updateStop(s.key, { stay: Math.max(10, s.stay - 10) })}
+                  onPlus={() => updateStop(s.key, { stay: Math.min(240, s.stay + 10) })}
                 />
               </View>
               {!locked && (
@@ -354,16 +380,19 @@ export function TourEditor({
 
       {picking && (
         <StationSearch
-          title={picking === "start" ? "Where does the tour start?" : "Which station is the pub near?"}
+          title={
+            picking === "start" ? "Where does the tour start?" : picking === "finish" ? "Where does the tour finish?" : "Which station is the pub near?"
+          }
           stations={stations}
           near={
-            picking === "stop"
+            picking === "stop" || picking === "finish"
               ? findStation(draft.stops.length ? draft.stops[draft.stops.length - 1].crs : draft.startCrs ?? "")
               : undefined
           }
           onClose={() => setPicking(null)}
           onPick={(st) => {
             if (picking === "start") changeStops(draft.stops, st.crs);
+            else if (picking === "finish") changeStops(draft.stops, draft.startCrs, st.crs === draft.startCrs ? null : st.crs);
             else setPubFor(st);
             setPicking(null);
           }}
@@ -644,6 +673,10 @@ const styles = StyleSheet.create({
   tabText: { color: "#F6D7D7", fontWeight: "800" },
   tabTextOn: { color: C.red },
   homeCard: { borderWidth: 2, borderColor: C.gold },
+  tickRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, paddingHorizontal: 2 },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
+  boxOn: { backgroundColor: C.green, borderColor: C.green },
+  boxTick: { color: "#fff", fontWeight: "900" },
   names: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
   nameChip: { backgroundColor: C.greenSoft, color: C.green, fontWeight: "700", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, overflow: "hidden" },
   trainStatus: { marginTop: 8, color: C.amber, fontWeight: "700" },

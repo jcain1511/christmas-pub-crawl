@@ -8,8 +8,9 @@ import { walkBetween } from "./planner";
  * each pair. Journeys are only written once every train is chosen; until
  * then the tour shows "not ready yet".
  */
-export function tourRows(d: Draft, stops: DraftStop[], startName: string) {
-  const legs = tourLegs({ crs: d.startCrs!, stationName: startName }, stops);
+export function tourRows(d: Draft, stops: DraftStop[], startName: string, endName?: string) {
+  const finish = d.endCrs ? { crs: d.endCrs, stationName: endName ?? d.endCrs } : null;
+  const legs = tourLegs({ crs: d.startCrs!, stationName: startName }, stops, finish);
   const home = legs.find((l) => l.home);
   const nodes: Record<string, unknown>[] = [
     { position: 0, type: "origin", label: startName, station_crs: d.startCrs, available_from: d.startTime },
@@ -24,7 +25,7 @@ export function tourRows(d: Draft, stops: DraftStop[], startName: string) {
       walk_to_min: s.walkTo,
     })),
   ];
-  if (home) nodes.push({ position: stops.length + 1, type: "end", label: startName, station_crs: d.startCrs });
+  if (home) nodes.push({ position: stops.length + 1, type: "end", label: home.toName, station_crs: home.toCrs });
 
   const trainLegs = legs.filter((l) => l.kind === "train");
   const allChosen = trainLegs.length > 0 && trainLegs.every((l) => d.trains[l.key]);

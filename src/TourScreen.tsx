@@ -671,7 +671,7 @@ export function TourScreen({
               }}
             >
               {node.type === "end" ? (
-                <EndCard name={node.name} arrive={schedule.nodes[i].arrive} />
+                <EndCard name={node.name} home={node.name === plan.nodes[0]?.name} arrive={schedule.nodes[i].arrive} />
               ) : node.type === "origin" ? (
                 <OriginCard
                   node={node}
@@ -945,10 +945,12 @@ function TimeBlock({ label, value, was }: { label: string; value: number | null;
 }
 
 /** The end of a tour with a train home: back where you started. */
-function EndCard({ name, arrive }: { name: string; arrive: number | null }) {
+function EndCard({ name, home, arrive }: { name: string; home: boolean; arrive: number | null }) {
   return (
     <View style={[styles.card, styles.endCard]}>
-      <Text style={styles.pubName}>🏁 Back at {name}</Text>
+      <Text style={styles.pubName}>
+        🏁 {home ? "Back at" : "Finish at"} {name}
+      </Text>
       {arrive != null && <Text style={styles.town}>Arriving {formatHHMM(arrive)} · well done, team! 🎉</Text>}
     </View>
   );

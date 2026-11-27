@@ -108,7 +108,7 @@ export function TrainsPage(props: {
             key={l.key}
             icon={l.home ? "🏠" : "🚆"}
             title={`${l.fromName} → ${l.toName}`}
-            sub={l.home ? `Home, around your finish time (${draft.finishBy})` : l.fromPub ? `After ${l.fromPub}` : `From ${draft.startTime}`}
+            sub={l.home ? `${l.toCrs === draft.startCrs ? "Home" : "Last train"}, around your finish time (${draft.finishBy})` : l.fromPub ? `After ${l.fromPub}` : `From ${draft.startTime}`}
           />
         ))}
       </>
@@ -167,7 +167,7 @@ export function TrainsPage(props: {
                   <Pressable disabled={locked} onPress={() => setSwap(p)} style={({ pressed }) => [styles.train, p.leg.home && styles.home, pressed && { opacity: 0.7 }]}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.trainTitle}>
-                        {p.leg.home ? "🏠 " : p.train?.isBus ? "🚌 " : "🚆 "}
+                        {p.leg.home ? (p.leg.toCrs === draft.startCrs ? "🏠 " : "🏁 ") : p.train?.isBus ? "🚌 " : "🚆 "}
                         {p.leg.fromName} → {p.leg.toName}
                       </Text>
                       {!locked && <Text style={styles.change}>Change</Text>}
@@ -218,7 +218,13 @@ export function TrainsPage(props: {
               </View>
             );
           })}
-          {plan.homeBy != null && <Row icon="🏁" title={`Back at ${legs[0]?.fromName}`} sub={`By ${hhmm(plan.homeBy)}`} />}
+          {plan.homeBy != null && (
+            <Row
+              icon="🏁"
+              title={`${legs[legs.length - 1]?.toCrs === draft.startCrs ? "Back at" : "Finish at"} ${legs[legs.length - 1]?.toName}`}
+              sub={`By ${hhmm(plan.homeBy)}`}
+            />
+          )}
 
           {!locked && unsaved && <Button label="Keep these trains" kind="green" onPress={keepAll} />}
           {!unsaved && !props.dirty && draft.ready && props.onOpenTour && (

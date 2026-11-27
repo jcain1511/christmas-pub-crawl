@@ -144,6 +144,8 @@ export interface Draft {
   date: string; // YYYY-MM-DD
   region: RegionId;
   startCrs: string | null;
+  /** Finish somewhere other than the start (null: back where you started). */
+  endCrs: string | null;
   startTime: string; // HH:MM
   finishBy: string; // HH:MM
   stops: DraftStop[];
@@ -197,11 +199,11 @@ export async function loadDraft(id: string): Promise<Draft> {
   const crawlRow = async () => {
     const full = await supabase
       .from("crawls")
-      .select("id,owner_id,name,crawl_date,region,finish_by,share_code,planned_trains")
+      .select("id,owner_id,name,crawl_date,region,finish_by,finish_crs,share_code,planned_trains")
       .eq("id", id)
       .single();
-    // Before the organisers update is run there's no planned_trains column yet.
-    if (full.error && /planned_trains/i.test(full.error.message))
+    // Before the newer database updates are run, some columns aren't there yet.
+    if (full.error && /planned_trains|finish_crs/i.test(full.error.message))
       return supabase.from("crawls").select("id,owner_id,name,crawl_date,region,finish_by,share_code").eq("id", id).single();
     return full;
   };
@@ -225,6 +227,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     finish_by: string | null;
     share_code: string;
     planned_trains?: Record<string, ChosenTrain> | null;
+    finish_crs?: string | null;
   };
   const { data: sess } = await supabase.auth.getSession();
   type N = {
@@ -248,6 +251,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     date: c.crawl_date,
     region: (c.region as RegionId) ?? "south-east",
     startCrs: origin?.station_crs ?? null,
+    endCrs: c.finish_crs?.trim() || null,
     startTime: (origin?.available_from ?? "11:00").slice(0, 5),
     finishBy: (c.finish_by ?? "23:00").slice(0, 5),
     shareCode: c.share_code,
@@ -284,6 +288,7 @@ export async function saveDraft(d: Draft): Promise<Draft> {
   let id = d.id;
   const fields: Record<string, unknown> = { name: d.name.trim(), crawl_date: d.date, region: d.region, finish_by: d.finishBy };
   if (Object.keys(d.trains).length) fields.planned_trains = d.trains;
+  if (d.endCrs || d.id) fields.finish_crs = d.endCrs;
   if (id) {
     const { error } = await supabase.from("crawls").update(fields).eq("id", id).select("id");
     if (error) throw new Error("Couldn't save the tour. Check your signal and try again.");
@@ -326,9 +331,9 @@ export async function saveDraft(d: Draft): Promise<Draft> {
   const del = await supabase.from("crawl_connections").delete().eq("crawl_id", id);
   const delNodes = await supabase.from("crawl_nodes").delete().eq("crawl_id", id);
   if (del.error || delNodes.error) throw new Error("Couldn't save the stops. Try again.");
-  const { data: st } = await supabase.from("stations").select("crs,name").eq("crs", d.startCrs).single();
-  const startName = (st as { name: string } | null)?.name ?? d.startCrs;
-  const { nodes, connections } = tourRows(d, stops, startName);
+  const { data: st } = await supabase.from("stations").select("crs,name").in("crs", [d.startCrs, d.endCrs ?? d.startCrs]);
+  const nameOf = (crs: string) => ((st ?? []) as { crs: string; name: string }[]).find((x) => x.crs.trim() === crs)?.name ?? crs;
+  const { nodes, connections } = tourRows(d, stops, nameOf(d.startCrs), d.endCrs ? nameOf(d.endCrs) : undefined);
   const ins = await supabase.from("crawl_nodes").insert(nodes.map((n) => ({ ...n, crawl_id: id })));
   if (ins.error) throw new Error("Couldn't save the stops. Try again.");
   if (connections.length) {

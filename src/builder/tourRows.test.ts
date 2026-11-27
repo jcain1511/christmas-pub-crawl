@@ -7,7 +7,7 @@ const stop = (key: string, crs: string, pubName: string, extra: Partial<DraftSto
   walkFrom: 5, walkTo: 6, stay: 60, ...extra,
 });
 const draft = (stops: DraftStop[], trains: Draft["trains"]): Draft => ({
-  id: "x", name: "T", date: "2026-12-20", region: "south-east", startCrs: "AFK", startTime: "11:00", finishBy: "23:00",
+  id: "x", name: "T", date: "2026-12-20", region: "south-east", startCrs: "AFK", endCrs: null, startTime: "11:00", finishBy: "23:00",
   stops, trains, isOwner: true,
 });
 
@@ -39,5 +39,15 @@ describe("tourRows", () => {
     const { connections } = tourRows(draft(s, { "AFK>RYE": { dep: "12:00", arr: "12:22" }, "home:RYE>AFK": { dep: "22:00", arr: "22:22" } }), s, "Ashford");
     expect(connections.map((c) => c.kind)).toEqual(["walk", "train", "train"]);
     expect(connections[0]).toMatchObject({ walk_minutes: 5 });
+  });
+});
+
+describe("tourRows finishing elsewhere", () => {
+  it("ends at the finish station", () => {
+    const s = [stop("a", "RYE", "Waterworks")];
+    const d = { ...draft(s, { "AFK>RYE": { dep: "12:00", arr: "12:22" }, "home:RYE>HGS": { dep: "22:00", arr: "22:20" } }), endCrs: "HGS" };
+    const { nodes, connections } = tourRows(d, s, "Ashford", "Hastings");
+    expect(nodes.at(-1)).toMatchObject({ type: "end", label: "Hastings", station_crs: "HGS" });
+    expect(connections.at(-1)).toMatchObject({ from_crs: "RYE", to_crs: "HGS" });
   });
 });

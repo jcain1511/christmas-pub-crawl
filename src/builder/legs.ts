@@ -4,8 +4,9 @@
  *
  * - Start station → first pub's station → … → last pub's station.
  * - Two pubs at the same station: a walk, no train.
- * - Always a train home from the last station to the start station, around
- *   the finish time (unless the tour already ends where it started).
+ * - Always a last train from the last station to the finish station (the
+ *   start, unless the organiser picked somewhere else), around the finish
+ *   time, unless the tour already ends there.
  */
 
 export interface LegStop {
@@ -33,8 +34,9 @@ export interface ChosenTrain {
 
 export const legKey = (from: string, to: string) => `${from}>${to}`;
 
-export function tourLegs(start: LegStop | null, stops: LegStop[]): Leg[] {
+export function tourLegs(start: LegStop | null, stops: LegStop[], finish?: LegStop | null): Leg[] {
   if (!start) return [];
+  const end = finish ?? start;
   const legs: Leg[] = [];
   // The same journey twice in one tour gets "#2" so each keeps its own train.
   const seen: Record<string, number> = {};
@@ -76,15 +78,15 @@ export function tourLegs(start: LegStop | null, stops: LegStop[]): Leg[] {
     here = s;
     herePub = s.pubName;
   }
-  if (here.crs !== start.crs) {
+  if (here.crs !== end.crs) {
     legs.push({
-      key: `home:${legKey(here.crs, start.crs)}`,
+      key: `home:${legKey(here.crs, end.crs)}`,
       kind: "train",
       home: true,
       fromCrs: here.crs,
       fromName: here.stationName,
-      toCrs: start.crs,
-      toName: start.stationName,
+      toCrs: end.crs,
+      toName: end.stationName,
       fromPub: herePub,
     });
   }
