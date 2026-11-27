@@ -66,3 +66,10 @@ describe("walkBetween", () => {
     expect(walkBetween(a, b)).toBe(7);
   });
 });
+
+describe("the first train and the station buffer", () => {
+  it("lets you choose a first train just after the start time", () => {
+    const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: { "AFK>TBW": { dep: "11:03", arr: "11:53" } }, options: { ...options, "AFK>TBW": [t("11:03", "11:53")] } });
+    expect(p.legs[0].tooEarly).toBe(false);
+  });
+});

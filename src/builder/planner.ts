@@ -152,7 +152,9 @@ export function planTour(args: {
       train,
       chosen: isChosen,
       readyAt,
-      tooEarly: !!train && train.dep < readyAt,
+      // From the start you can pick a train a few minutes after the start time:
+      // you'll just need to be on the platform a little earlier.
+      tooEarly: !!train && train.dep < (fromStop ? readyAt : start),
       late: leg.home && !!train && train.dep > finish,
     });
 

@@ -116,3 +116,60 @@ export function railPath(from: string, to: string): string[] | null {
   while (path[0] !== from) path.unshift(prev[path[0]]);
   return path;
 }
+
+/* ------------------------------------------------------------------ */
+/* The rest of the network, from the timetable                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Station-to-station links worked out from the timetable include express
+ * jumps (a fast train from Ashford straight to Tonbridge). Drawing those would
+ * cut across the countryside, so a link is dropped when there's another way
+ * between its ends, through stations, that's barely longer (i.e. the same line).
+ */
+export function keepLocalLinks(links: { a: string; b: string }[]): { a: string; b: string }[] {
+  const pos = (id: string) => railPos(id);
+  const usable = links.filter((l) => pos(l.a) && pos(l.b) && l.a !== l.b);
+  const g: Record<string, { to: string; d: number }[]> = {};
+  for (const l of usable) {
+    const d = dist(pos(l.a)!, pos(l.b)!);
+    (g[l.a] ??= []).push({ to: l.b, d });
+    (g[l.b] ??= []).push({ to: l.a, d });
+  }
+  const shortestWithout = (from: string, to: string): number | null => {
+    const best: Record<string, number> = { [from]: 0 };
+    const open = new Set([from]);
+    while (open.size) {
+      let cur = "";
+      for (const id of open) if (!cur || best[id] < best[cur]) cur = id;
+      open.delete(cur);
+      if (cur === to) return best[cur];
+      for (const { to: nb, d } of g[cur] ?? []) {
+        if ((cur === from && nb === to) || (cur === to && nb === from)) continue; // not the link itself
+        const nd = best[cur] + d;
+        if (best[nb] == null || nd < best[nb]) {
+          best[nb] = nd;
+          open.add(nb);
+        }
+      }
+    }
+    return null;
+  };
+  return usable.filter((l) => {
+    const direct = dist(pos(l.a)!, pos(l.b)!);
+    const other = shortestWithout(l.a, l.b);
+    return other == null || other > direct * 1.3;
+  });
+}
+
+/** Add links (from the timetable) so routes anywhere in the region follow the lines. */
+export function addRailLinks(links: { a: string; b: string }[]) {
+  for (const l of keepLocalLinks(links)) {
+    const pa = railPos(l.a);
+    const pb = railPos(l.b);
+    if (!pa || !pb) continue;
+    const d = dist(pa, pb);
+    if (!(GRAPH[l.a] ?? []).some((x) => x.to === l.b)) (GRAPH[l.a] ??= []).push({ to: l.b, d });
+    if (!(GRAPH[l.b] ?? []).some((x) => x.to === l.a)) (GRAPH[l.b] ??= []).push({ to: l.a, d });
+  }
+}

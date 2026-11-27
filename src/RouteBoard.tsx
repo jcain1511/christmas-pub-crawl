@@ -1,9 +1,11 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import { formatHHMM, type BoardingPoint, type Schedule } from "../engine/schedule";
 import { stopLabel, type RouteStop, type StopState } from "./route";
 import { RAIL_NAMES, railPath, railPos } from "./rail";
+import { loadRailNetwork } from "./railNetwork";
+import { findStation } from "./builder/regionStations";
 import { STATION_POS, type Pos } from "./stations";
 import { C } from "./theme";
 
@@ -75,6 +77,11 @@ export function RouteMap(props: {
 }) {
   const { stops, originCrs, joinPoints = [], schedule, routeName, onClose } = props;
   const map = useRef<MapView>(null);
+  // The rest of the region's railway (from the timetable), so lines follow the track.
+  const [, setNetworkReady] = useState(false);
+  useEffect(() => {
+    loadRailNetwork().then(setNetworkReady);
+  }, []);
   const pubCount = stops.reduce((n, s) => n + s.nodeIndexes.length, 0);
   const doneCount = stops.filter((s) => s.state === "done").reduce((n, s) => n + s.nodeIndexes.length, 0);
 
@@ -160,7 +167,7 @@ export function RouteMap(props: {
               <Marker
                 key={id}
                 coordinate={toLatLng(STATION_POS[id])}
-                title={RAIL_NAMES[id] ?? id}
+                title={RAIL_NAMES[id] ?? findStation(id)?.name ?? id}
                 anchor={{ x: 0.5, y: 0.5 }}
                 tracksViewChanges={false}
               >
@@ -187,7 +194,7 @@ export function RouteMap(props: {
               <Marker
                 key="origin"
                 coordinate={toLatLng(origin)}
-                title={`${RAIL_NAMES[originCrs!] ?? originCrs} · start`}
+                title={`${RAIL_NAMES[originCrs!] ?? findStation(originCrs!)?.name ?? originCrs} · start`}
                 anchor={{ x: 0.5, y: 0.5 }}
                 tracksViewChanges={false}
               >

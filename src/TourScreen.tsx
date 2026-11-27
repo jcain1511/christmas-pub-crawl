@@ -698,6 +698,7 @@ export function TourScreen({
                   plannedTiming={planned.nodes[i]}
                   leg={outbound?.kind === "train" ? outbound : undefined}
                   legTiming={schedule.connections[i]}
+                  plannedLegTiming={planned.connections[i]}
                   names={names}
                   done={startDone}
                   expanded={showStart}
@@ -777,13 +778,17 @@ function OriginCard(props: {
   plannedTiming: NodeTiming;
   leg?: TrainConn;
   legTiming?: ConnectionTiming;
+  plannedLegTiming?: ConnectionTiming;
   names: Record<string, string>;
   done: boolean;
   expanded: boolean;
   onExpand: () => void;
 }) {
   // Folds away by itself once the first train has left (live time when there is one).
-  const { node, timing, plannedTiming, leg, legTiming, names, done, expanded, onExpand } = props;
+  const { node, timing, plannedTiming, leg, legTiming, plannedLegTiming, names, done, expanded, onExpand } = props;
+  // On the platform the station buffer before the first train (even if that's before the start time).
+  const platformBy = plannedLegTiming?.atStation ?? plannedTiming.leave;
+  const platformLive = legTiming?.atStation ?? timing.leave;
   if (done) {
     // Folded away once the first train has gone.
     return (
@@ -810,11 +815,11 @@ function OriginCard(props: {
         <View style={{ flex: 1 }}>
           <Text style={styles.cardKicker}>🎄 START</Text>
           <Text style={styles.pubName}>{node.name}</Text>
-          {plannedTiming.leave != null && (
+          {platformBy != null && (
             <Text style={styles.meta}>
-              On the platform by {formatHHMM(plannedTiming.leave)}
-              {timing.leave != null && timing.leave !== plannedTiming.leave && (
-                <Text style={styles.legExpectedInline}> · expected {formatHHMM(timing.leave)}</Text>
+              On the platform by {formatHHMM(platformBy)}
+              {platformLive != null && platformLive !== platformBy && (
+                <Text style={styles.legExpectedInline}> · expected {formatHHMM(platformLive)}</Text>
               )}
             </Text>
           )}

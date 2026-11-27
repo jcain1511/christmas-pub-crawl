@@ -147,7 +147,11 @@ export function TrainsPage(props: {
 
       {plan && (
         <View style={styles.timeline}>
-          <Step time={draft.startTime} dot="start" title={`Start at ${legs[0]?.fromName ?? ""}`} />
+          <Step time={draft.startTime} dot="start" title={`Start at ${legs[0]?.fromName ?? ""}`}>
+            {plan.legs[0]?.train && !plan.legs[0].leg.fromPub && (
+              <Text style={styles.pubSub}>🚉 On the platform by {hhmm(plan.legs[0].train.dep - draft.buffer)}</Text>
+            )}
+          </Step>
           {plan.legs.map((p, i) => {
             const fromStop = p.leg.fromPub ? stopByPub.get(p.leg.fromPub) : undefined;
             const toStop = p.leg.toPub ? stopByPub.get(p.leg.toPub) : undefined;
