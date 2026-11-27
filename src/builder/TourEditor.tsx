@@ -38,7 +38,15 @@ function blank(): Draft {
   return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, startTime: "11:00", finishBy: "23:00", stops: [], trains: {}, isOwner: true };
 }
 
-export function TourEditor({ id, onBack }: { id: string | null; onBack: () => void }) {
+export function TourEditor({
+  id,
+  onBack,
+  initialPage = "stops",
+}: {
+  id: string | null;
+  onBack: () => void;
+  initialPage?: "stops" | "trains" | "share";
+}) {
   const [draft, setDraft] = useState<Draft | null>(id ? null : blank());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -49,7 +57,7 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
 
   const [people, setPeople] = useState<{ total: number; with_account: number } | null>(null);
   const [organisers, setOrganisers] = useState<Organiser[]>([]);
-  const [page, setPage] = useState<"stops" | "trains" | "share">("stops");
+  const [page, setPage] = useState<"stops" | "trains" | "share">(initialPage);
 
   useEffect(() => {
     if (!id) return;

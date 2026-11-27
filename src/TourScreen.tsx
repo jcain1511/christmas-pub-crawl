@@ -39,12 +39,15 @@ export function TourScreen({
   role,
   onLeave: leaveApp,
   onBack,
+  onChooseTrains,
 }: {
   crawlId: string;
   role: Role;
   onLeave: () => void;
   /** Signed-in accounts: back to My tours (without leaving). */
   onBack?: () => void;
+  /** Signed-in organisers: open this tour's Trains page in the builder. */
+  onChooseTrains?: () => void;
 }) {
   // Leaving also clears this tour's alerts from the phone.
   const onLeave = leaveApp; // App clears alerts and tells the server
@@ -251,12 +254,30 @@ export function TourScreen({
       <View style={[styles.screen, styles.centre, { padding: 28 }]}>
         <StatusBar style="dark" />
         <Text style={{ fontSize: 44 }}>🚧🍺</Text>
-        <Text style={[styles.loadText, { fontSize: 20, fontWeight: "800", marginTop: 10 }]}>This tour isn't ready yet</Text>
-        <Text style={[styles.loadText, { fontSize: 14, marginTop: 6, textAlign: "center" }]}>
-          The organiser is still choosing the trains. Check back soon!
-        </Text>
-        <Pressable onPress={onBack ?? onLeave} style={[styles.btn, { marginTop: 18 }]}>
-          <Text style={styles.btnText}>‹ Back</Text>
+        {role === "admin" ? (
+          <>
+            <Text style={[styles.loadText, { fontSize: 20, fontWeight: "800", marginTop: 10 }]}>Trains not chosen yet</Text>
+            <Text style={[styles.loadText, { fontSize: 14, marginTop: 6, textAlign: "center" }]}>
+              {onChooseTrains
+                ? "Pick the trains between your pubs and the tour will be ready to use."
+                : "Sign in to the account that built this tour to pick the trains."}
+            </Text>
+            {onChooseTrains && (
+              <Pressable onPress={onChooseTrains} style={[styles.btn, { marginTop: 18 }]}>
+                <Text style={styles.btnText}>🚆 Choose the trains</Text>
+              </Pressable>
+            )}
+          </>
+        ) : (
+          <>
+            <Text style={[styles.loadText, { fontSize: 20, fontWeight: "800", marginTop: 10 }]}>This tour isn't ready yet</Text>
+            <Text style={[styles.loadText, { fontSize: 14, marginTop: 6, textAlign: "center" }]}>
+              The organiser is still choosing the trains. Check back soon!
+            </Text>
+          </>
+        )}
+        <Pressable onPress={onBack ?? onLeave} style={{ marginTop: 16, padding: 8 }}>
+          <Text style={styles.linkText}>‹ Back</Text>
         </Pressable>
       </View>
     );

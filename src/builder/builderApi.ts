@@ -160,8 +160,19 @@ export async function tourOrganisers(id: string): Promise<Organiser[]> {
 export const newKey = () => Math.random().toString(36).slice(2, 10);
 
 export async function loadDraft(id: string): Promise<Draft> {
+  const crawlRow = async () => {
+    const full = await supabase
+      .from("crawls")
+      .select("id,owner_id,name,crawl_date,region,finish_by,share_code,planned_trains")
+      .eq("id", id)
+      .single();
+    // Before the organisers update is run there's no planned_trains column yet.
+    if (full.error && /planned_trains/i.test(full.error.message))
+      return supabase.from("crawls").select("id,owner_id,name,crawl_date,region,finish_by,share_code").eq("id", id).single();
+    return full;
+  };
   const [crawl, nodes, codes] = await Promise.all([
-    supabase.from("crawls").select("id,owner_id,name,crawl_date,region,finish_by,share_code,planned_trains").eq("id", id).single(),
+    crawlRow(),
     supabase
       .from("crawl_nodes")
       .select("position,type,label,station_crs,available_from,default_stay_min,walk_from_min,walk_to_min,venue_id,venue:venues(name,address,lat,lng,osm_id)")
@@ -178,7 +189,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     region: string | null;
     finish_by: string | null;
     share_code: string;
-    planned_trains: Record<string, ChosenTrain> | null;
+    planned_trains?: Record<string, ChosenTrain> | null;
   };
   const { data: sess } = await supabase.auth.getSession();
   type N = {
@@ -235,7 +246,8 @@ export async function saveDraft(d: Draft): Promise<Draft> {
   if (!d.startCrs) throw new Error("Choose where the tour starts.");
 
   let id = d.id;
-  const fields = { name: d.name.trim(), crawl_date: d.date, region: d.region, finish_by: d.finishBy, planned_trains: d.trains };
+  const fields: Record<string, unknown> = { name: d.name.trim(), crawl_date: d.date, region: d.region, finish_by: d.finishBy };
+  if (Object.keys(d.trains).length) fields.planned_trains = d.trains;
   if (id) {
     const { error } = await supabase.from("crawls").update(fields).eq("id", id).select("id");
     if (error) throw new Error("Couldn't save the tour. Check your signal and try again.");

@@ -35,17 +35,29 @@ import { Button, Header, ui } from "./ui";
  * front door: enter a code to join a tour for the day (no account needed), or
  * sign in to build tours and see "My tours".
  */
-type Screen = { name: "landing" } | { name: "signin" } | { name: "tours" } | { name: "edit"; id: string | null };
+type Screen =
+  | { name: "landing" }
+  | { name: "signin" }
+  | { name: "tours" }
+  | { name: "edit"; id: string | null; page?: "stops" | "trains" | "share" };
+
+export type BuilderStart = "landing" | "tours" | { editId: string; page: "trains" };
 
 export function BuilderApp(props: {
-  start: "landing" | "tours";
+  start: BuilderStart;
   onExit: () => void;
   onJoined: (j: Joined) => void;
   onAccount: (a: Account | null) => void;
 }) {
   const { onExit, onJoined } = props;
   const [account, setAccountState] = useState<Account | null | undefined>(undefined);
-  const [screen, setScreen] = useState<Screen>(props.start === "tours" ? { name: "tours" } : { name: "landing" });
+  const [screen, setScreen] = useState<Screen>(
+    typeof props.start === "object"
+      ? { name: "edit", id: props.start.editId, page: props.start.page }
+      : props.start === "tours"
+        ? { name: "tours" }
+        : { name: "landing" }
+  );
   const setAccount = (a: Account | null) => {
     setAccountState(a);
     props.onAccount(a);
@@ -95,7 +107,7 @@ export function BuilderApp(props: {
   }
 
   if (screen.name === "edit" && account) {
-    return <TourEditor id={screen.id} onBack={() => setScreen({ name: "tours" })} />;
+    return <TourEditor id={screen.id} initialPage={screen.page} onBack={() => setScreen({ name: "tours" })} />;
   }
 
   return (
@@ -335,7 +347,8 @@ function MyTours(props: {
   const past = (tours ?? []).filter((t) => t.crawl_date < today());
 
   // Tours you organise open in the builder; ones you've joined open the tour itself.
-  const open = (t: TourSummary) => (t.role === "admin" ? props.onOpen(t.id) : props.onOpenTour(t));
+  // (Only tours you've joined as a member open the tour itself.)
+  const open = (t: TourSummary) => (t.role === "member" ? props.onOpenTour(t) : props.onOpen(t.id));
 
   const leave = (t: TourSummary) =>
     Alert.alert(
@@ -410,7 +423,7 @@ function MyTours(props: {
                 </Pressable>
               )}
             </View>
-            <Text style={styles.editHint}>{t.role === "admin" ? "Tap to edit ›" : "Tap to open ›"}</Text>
+            <Text style={styles.editHint}>{t.role === "member" ? "Tap to open ›" : "Tap to edit ›"}</Text>
           </Pressable>
         ))}
 

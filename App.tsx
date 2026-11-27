@@ -2,7 +2,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
 import { forgetJoined, getJoined, leaveTour, rememberJoined, type Joined } from "./src/api";
 import { clearAllAlerts } from "./src/notifications";
-import { BuilderApp } from "./src/builder/BuilderApp";
+import { BuilderApp, type BuilderStart } from "./src/builder/BuilderApp";
 import { getAccount } from "./src/builder/builderApi";
 import { CodeScreen } from "./src/CodeScreen";
 import { LoadingScreen } from "./src/LoadingScreen";
@@ -21,7 +21,7 @@ import { TourScreen } from "./src/TourScreen";
 export default function App() {
   const [joined, setJoined] = useState<Joined | null | undefined>(undefined);
   // The tour builder preview, opened with a hidden code on the code screen.
-  const [builder, setBuilder] = useState<null | "landing" | "tours">(null);
+  const [builder, setBuilder] = useState<null | BuilderStart>(null);
   // Signed in with a proper account (not just a tour code)?
   const [hasAccount, setHasAccount] = useState(false);
 
@@ -85,6 +85,17 @@ export default function App() {
       role={joined.role}
       onLeave={handleLeave}
       onBack={hasAccount ? handleBack : undefined}
+      onChooseTrains={
+        hasAccount
+          ? async () => {
+              const id = joined.crawlId;
+              await clearAllAlerts();
+              await forgetJoined();
+              setJoined(null);
+              setBuilder({ editId: id, page: "trains" });
+            }
+          : undefined
+      }
     />
   );
 }
