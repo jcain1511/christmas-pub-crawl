@@ -276,7 +276,7 @@ export function TourEditor({
             accessibilityState={{ checked: !!draft.endCrs }}
           >
             <View style={[styles.box, draft.endCrs && styles.boxOn]}>{draft.endCrs && <Text style={styles.boxTick}>✓</Text>}</View>
-            <Text style={styles.value}>Finish somewhere different</Text>
+            <Text style={styles.tickText}>Finish somewhere different</Text>
           </Pressable>
           {finish && (
             <Pressable disabled={locked} onPress={() => setPicking("finish")} style={[ui.card, styles.rowBetween]}>
@@ -673,10 +673,11 @@ const styles = StyleSheet.create({
   tabText: { color: "#F6D7D7", fontWeight: "800" },
   tabTextOn: { color: C.red },
   homeCard: { borderWidth: 2, borderColor: C.gold },
-  tickRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, paddingHorizontal: 2 },
-  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
+  tickRow: { flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 2, paddingHorizontal: 4, alignSelf: "flex-start" },
+  box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
   boxOn: { backgroundColor: C.green, borderColor: C.green },
-  boxTick: { color: "#fff", fontWeight: "900" },
+  boxTick: { color: "#fff", fontWeight: "900", fontSize: 10, lineHeight: 12 },
+  tickText: { color: C.muted, fontSize: 13, fontWeight: "600" },
   names: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
   nameChip: { backgroundColor: C.greenSoft, color: C.green, fontWeight: "700", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, overflow: "hidden" },
   trainStatus: { marginTop: 8, color: C.amber, fontWeight: "700" },
