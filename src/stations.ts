@@ -1,8 +1,10 @@
+import { REGION_STATIONS } from "./builder/regionStations";
+
 /** A point on the map. */
 export type Pos = { lat: number; lng: number };
 
-/** Station positions (more can go in the database later). */
-export const STATION_POS: Record<string, Pos> = {
+/** Station positions: the hand-checked ones below, plus every station the builder offers. */
+const HAND_PLACED: Record<string, Pos> = {
   // Ashford – Tonbridge
   AFK: { lat: 51.1435, lng: 0.876 },
   PLC: { lat: 51.1564, lng: 0.7487 },
@@ -41,4 +43,9 @@ export const STATION_POS: Record<string, Pos> = {
   PEV: { lat: 50.8158, lng: 0.3248 },
   HMD: { lat: 50.7964, lng: 0.2793 },
   EBN: { lat: 50.7695, lng: 0.281 },
+};
+
+export const STATION_POS: Record<string, Pos> = {
+  ...Object.fromEntries(Object.values(REGION_STATIONS).flat().map((s) => [s.crs, { lat: s.lat, lng: s.lng }])),
+  ...HAND_PLACED,
 };
