@@ -11,6 +11,8 @@ on:
     paths-ignore:
       - "supabase/**"
       - "**/*.md"
+      - "scripts/**"
+      - ".github/workflows/timetable-import.yml"
   workflow_dispatch:
 
 jobs:
