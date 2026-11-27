@@ -17,12 +17,6 @@ const BOARD_LINE = "#8E2A2E";
 const GOLD = "#F2C14E";
 const DIM = "#D9A3A3";
 const LIVE_GREEN = "#7BD88F";
-/**
- * Android maps need a Google Maps API key built into the app; without one, opening
- * the map crashes. Until the key is added (app.json, react-native-maps plugin) and a
- * new Android build is made, Android shows the stop list without the map.
- */
-const SHOW_MAP = Platform.OS !== "android";
 const APPROACH = "#9C9387"; // grey: the ride out to the first pub
 const MONO = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
 
@@ -112,7 +106,7 @@ export function RouteMap(props: {
   const startIsPub = placed.some((p) => p.s.crs === originCrs);
   const coords = legs.length ? legs.flatMap((l) => l.coordinates) : placed.map((p) => toLatLng(p.pos));
 
-  const region = SHOW_MAP && coords.length
+  const region = coords.length
     ? (() => {
         const lats = coords.map((c) => c.latitude);
         const lngs = coords.map((c) => c.longitude);
