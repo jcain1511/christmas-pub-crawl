@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { joinWithCode, savedName, type Joined } from "../api";
+import { joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
 import { C } from "../theme";
 import {
   getAccount,
@@ -65,6 +65,15 @@ export function BuilderApp(props: {
     setAccountState(a);
     props.onAccount(a);
   };
+  // An organiser code entered before signing in: used straight after.
+  const [pendingCode, setPendingCode] = useState<string | null>(null);
+
+  /** Signed in: join with any code. Organisers go to the builder, everyone else to the tour. */
+  const joinAsAccount = async (code: string) => {
+    const j = await joinWithCode(code);
+    if (j.role === "admin") setScreen({ name: "edit", id: j.crawlId });
+    else onJoined(j);
+  };
 
   useEffect(() => {
     getAccount().then((a) => {
@@ -84,10 +93,23 @@ export function BuilderApp(props: {
   if (screen.name === "signin") {
     return (
       <SignIn
-        onBack={() => setScreen({ name: "landing" })}
-        onSignedIn={(a) => {
+        notice={pendingCode ? "That's an organiser code. Sign in (or create an account) and you'll be added as an organiser straight away." : undefined}
+        onBack={() => {
+          setPendingCode(null);
+          setScreen({ name: "landing" });
+        }}
+        onSignedIn={async (a) => {
           setAccount(a);
           setScreen({ name: "tours" });
+          if (pendingCode) {
+            const code = pendingCode;
+            setPendingCode(null);
+            try {
+              await joinAsAccount(code);
+            } catch (e) {
+              Alert.alert("Couldn't join", e instanceof Error ? e.message : "Try the code again from My tours.");
+            }
+          }
         }}
       />
     );
@@ -100,6 +122,7 @@ export function BuilderApp(props: {
         onBack={() => setScreen({ name: "landing" })}
         onOpen={(id) => setScreen({ name: "edit", id })}
         onOpenTour={(t) => onJoined({ crawlId: t.id, role: t.role })}
+        onJoinCode={joinAsAccount}
         onSignOut={async () => {
           await signOutAccount();
           setAccount(null);
@@ -125,6 +148,10 @@ export function BuilderApp(props: {
       account={account}
       onExit={onExit}
       onJoined={onJoined}
+      onOrganiserCode={(code) => {
+        setPendingCode(code);
+        setScreen({ name: "signin" });
+      }}
       onSignIn={() => setScreen(account ? { name: "tours" } : { name: "signin" })}
     />
   );
@@ -132,7 +159,13 @@ export function BuilderApp(props: {
 
 /* ------------------------------------------------------------------ */
 
-function Landing(props: { account: Account | null; onExit: () => void; onJoined: (j: Joined) => void; onSignIn: () => void }) {
+function Landing(props: {
+  account: Account | null;
+  onExit: () => void;
+  onJoined: (j: Joined) => void;
+  onOrganiserCode: (code: string) => void;
+  onSignIn: () => void;
+}) {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -149,6 +182,8 @@ function Landing(props: { account: Account | null; onExit: () => void; onJoined:
       if (!props.account && !name.trim()) throw new Error("Please add your name, so the group knows who's coming.");
       props.onJoined(await joinWithCode(code, props.account ? undefined : name));
     } catch (e) {
+      // Organisers need an account: off to sign in, then straight in.
+      if (e instanceof OrganiserCodeError) return props.onOrganiserCode(code);
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
     } finally {
       setBusy(false);
@@ -226,7 +261,7 @@ function Landing(props: { account: Account | null; onExit: () => void; onJoined:
 
 /* ------------------------------------------------------------------ */
 
-function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Account) => void }) {
+function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn: (a: Account) => void; notice?: string }) {
   const [mode, setMode] = useState<"signin" | "create">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -283,6 +318,11 @@ function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Ac
             </Pressable>
           ))}
         </View>
+        {notice && !checkEmail && (
+          <View style={styles.notice}>
+            <Text style={{ color: C.ink }}>🤝 {notice}</Text>
+          </View>
+        )}
         {checkEmail && (
           <View style={styles.notice}>
             <Text style={{ color: C.ink }}>
@@ -378,8 +418,26 @@ function MyTours(props: {
   onBack: () => void;
   onOpen: (id: string | null) => void;
   onOpenTour: (t: TourSummary) => void;
+  onJoinCode: (code: string) => Promise<void>;
   onSignOut: () => void;
 }) {
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [joinCode, setJoinCode] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const join = async () => {
+    setJoining(true);
+    setJoinError(null);
+    try {
+      await props.onJoinCode(joinCode);
+      setJoinCode("");
+      setJoinOpen(false);
+    } catch (e) {
+      setJoinError(e instanceof Error ? e.message : "Couldn't join. Try again.");
+    } finally {
+      setJoining(false);
+    }
+  };
   const [tours, setTours] = useState<TourSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -490,7 +548,32 @@ function MyTours(props: {
             </Pressable>
           </View>
         ) : null}
-        <Button label="＋  Build a new tour" onPress={() => props.onOpen(null)} kind="green" />
+        <View style={styles.twoButtons}>
+          <Button label="＋  Build a tour" onPress={() => props.onOpen(null)} kind="green" style={{ flex: 1 }} />
+          <Button label="🎟  Join a tour" onPress={() => setJoinOpen((v) => !v)} kind="ghost" style={{ flex: 1 }} />
+        </View>
+        {joinOpen && (
+          <View style={ui.card}>
+            <Text style={styles.cardTitle}>Join with a code</Text>
+            <Text style={ui.hint}>A group code to go on someone's tour, or an organiser code to help run it.</Text>
+            <TextInput
+              value={joinCode}
+              onChangeText={(t) => {
+                setJoinCode(t);
+                setJoinError(null);
+              }}
+              placeholder="Tour code"
+              placeholderTextColor="#B9AEA3"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="go"
+              onSubmitEditing={join}
+              style={[styles.code, { marginVertical: 8 }]}
+            />
+            {joinError ? <Text style={ui.error}>{joinError}</Text> : null}
+            <Button label="Join" onPress={join} busy={joining} disabled={!joinCode.trim()} kind="green" />
+          </View>
+        )}
         {error ? <Text style={ui.error}>{error}</Text> : null}
         {!tours && !error ? <ActivityIndicator color={C.red} style={{ marginTop: 20 }} /> : null}
 
@@ -590,6 +673,7 @@ const styles = StyleSheet.create({
   badgeAdmin: { color: "#fff", backgroundColor: C.green },
   leaveLink: { color: C.muted, fontWeight: "700" },
   hello: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  twoButtons: { flexDirection: "row", gap: 10 },
   helloText: { fontSize: 20, fontWeight: "800", color: C.ink },
   checks: { backgroundColor: C.card, borderRadius: 12, padding: 12, gap: 4 },
   check: { color: C.muted, ...ui.tabular },

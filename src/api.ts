@@ -16,6 +16,9 @@ export interface Joined {
 
 const JOINED_KEY = "mtp.joined";
 
+/** An organiser code entered without an account: sign in first, then it works. */
+export class OrganiserCodeError extends Error {}
+
 /** The phone is no longer signed in to this tour (e.g. removed) — ask for the code again. */
 export class NotJoinedError extends Error {}
 const CACHE_KEY = (id: string) => `mtp.tour.${id}`;
@@ -74,7 +77,7 @@ export async function joinWithCode(code: string, name?: string): Promise<Joined>
   if (error) {
     if (/no crawl/i.test(error.message)) throw new Error("That code doesn't match a tour. Check it and try again.");
     if (/needs an account/i.test(error.message))
-      throw new Error("That's an organiser code. Sign in to your account first, then enter it.");
+      throw new OrganiserCodeError("That's an organiser code. Sign in to your account first, then enter it.");
     throw new Error("Couldn't connect. Check your signal and try again.");
   }
   const row = (Array.isArray(data) ? data[0] : data) as { crawl_id: string; role: Role };
