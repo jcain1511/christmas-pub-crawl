@@ -50,6 +50,16 @@ export interface TourPlan {
   homeBy: number | null; // back at the start station
 }
 
+/** Trains can be chosen from this many days before the tour (the timetable we keep). */
+export const TRAIN_WINDOW_DAYS = 28;
+
+/** The first day trains can be chosen for a tour on `date` (YYYY-MM-DD). */
+export function trainsOpenOn(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - TRAIN_WINDOW_DAYS);
+  return d.toISOString().slice(0, 10);
+}
+
 export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 export const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(((m % 60) + 60) % 60).padStart(2, "0")}`;
 

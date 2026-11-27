@@ -4,7 +4,7 @@ import { duration, mins } from "../../engine/schedule";
 import { C } from "../theme";
 import { timetableStatus, trainsBetween, type Draft } from "./builderApi";
 import type { ChosenTrain, Leg } from "./legs";
-import { hhmm, planTour, type PlannedLeg, type TrainOption } from "./planner";
+import { TRAIN_WINDOW_DAYS, hhmm, planTour, trainsOpenOn, type PlannedLeg, type TrainOption } from "./planner";
 import { Button, ui } from "./ui";
 
 /**
@@ -31,9 +31,12 @@ export function TrainsPage(props: {
   const [swap, setSwap] = useState<PlannedLeg | null>(null);
 
   // Load the day's trains for every journey (once per pair of stations).
+  const londonToday = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const opensOn = trainsOpenOn(draft.date);
+  const tooFar = opensOn > londonToday;
   const pairs = useMemo(
-    () => [...new Set(legs.filter((l) => l.kind === "train").map((l) => `${l.fromCrs}>${l.toCrs}`))],
-    [legs]
+    () => (tooFar ? [] : [...new Set(legs.filter((l) => l.kind === "train").map((l) => `${l.fromCrs}>${l.toCrs}`))]),
+    [legs, tooFar]
   );
   useEffect(() => {
     let live = true;
@@ -47,7 +50,7 @@ export function TrainsPage(props: {
     };
   }, [pairs.join(","), draft.date]);
 
-  const loaded = pairs.every((p) => options[p]);
+  const loaded = !tooFar && pairs.every((p) => options[p]);
   const plan = useMemo(
     () =>
       loaded
@@ -68,6 +71,29 @@ export function TrainsPage(props: {
     return <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>Add your start and some pubs first (page 1), then the trains show here.</Text>;
   }
 
+  if (tooFar) {
+    const trains = legs.filter((l) => l.kind === "train");
+    return (
+      <>
+        <View style={styles.warn}>
+          <Text style={styles.warnText}>
+            🗓 You'll be able to choose the trains from {prettyDate(opensOn)}, {TRAIN_WINDOW_DAYS / 7} weeks before the tour. We'll
+            suggest the best ones for you then.
+          </Text>
+        </View>
+        <Text style={ui.hint}>The journeys so far:</Text>
+        {trains.map((l) => (
+          <Row
+            key={l.key}
+            icon={l.home ? "🏠" : "🚆"}
+            title={`${l.fromName} → ${l.toName}`}
+            sub={l.home ? `Home, around your finish time (${draft.finishBy})` : l.fromPub ? `After ${l.fromPub}` : `From ${draft.startTime}`}
+          />
+        ))}
+      </>
+    );
+  }
+
   const beyond = validTo && draft.date > validTo;
   const unsaved = plan?.legs.some((p) => p.train && !p.chosen);
   const keepAll = () => {
@@ -86,7 +112,7 @@ export function TrainsPage(props: {
       {beyond && (
         <View style={styles.warn}>
           <Text style={styles.warnText}>
-            The timetable only goes up to {prettyDate(validTo!)} so far. Trains for your date appear about 8 weeks before.
+            The timetable only goes up to {prettyDate(validTo!)} at the moment. It updates overnight, so check back tomorrow.
           </Text>
         </View>
       )}

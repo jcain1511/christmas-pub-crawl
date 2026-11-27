@@ -30,6 +30,7 @@ import {
   type Organiser,
 } from "./builderApi";
 import { keepValidTrains, tourLegs } from "./legs";
+import { TRAIN_WINDOW_DAYS, trainsOpenOn } from "./planner";
 import { TrainsPage } from "./TrainsPage";
 import { REGIONS, REGION_STATIONS, findStation, type RegionStation } from "./regionStations";
 import { Button, Header, Section, Stepper, ui } from "./ui";
@@ -217,6 +218,12 @@ export function TourEditor({
             <Text style={styles.value}>📅 {prettyDate(draft.date)}</Text>
             {!locked && <Text style={styles.change}>Change</Text>}
           </Pressable>
+          {!locked && trainsOpenOn(draft.date) > londonToday() && (
+            <Text style={ui.hint}>
+              Plan your pubs now. You can choose the trains from {prettyDate(trainsOpenOn(draft.date))} ({TRAIN_WINDOW_DAYS / 7} weeks
+              before).
+            </Text>
+          )}
         </Section>
 
         <Section title="Area">
@@ -389,8 +396,14 @@ export function TourEditor({
           min={londonToday()}
           onClose={() => setCalendar(false)}
           onPick={(d) => {
-            update({ date: d });
             setCalendar(false);
+            if (d === draft.date) return;
+            // Trains belong to a date: a new date needs them choosing again.
+            if (Object.keys(draft.trains).length === 0) return update({ date: d });
+            Alert.alert("Change the date?", "The trains you've chosen are for the old date, so they'll need choosing again.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "Change it", style: "destructive", onPress: () => update({ date: d, trains: {} }) },
+            ]);
           }}
         />
       )}

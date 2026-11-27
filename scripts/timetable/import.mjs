@@ -4,7 +4,7 @@
  * 1. Downloads Network Rail's daily SCHEDULE extract (all operators) and the
  *    CORPUS location list, using NR_USERNAME / NR_PASSWORD.
  * 2. Keeps passenger trains that call at 2+ South East stations in the next
- *    8 weeks, with only their public calls at those stations.
+ *    4 weeks, with only their public calls at those stations.
  * 3. Replaces the timetable tables in one go, using TIMETABLE_DB_URL (a
  *    login that can only write the timetable).
  *
@@ -20,7 +20,7 @@ import { execFileSync } from "node:child_process";
 const BASE = "https://publicdatafeeds.networkrail.co.uk/ntrod";
 const SCHEDULE_URL = `${BASE}/CifFileAuthenticate?type=CIF_ALL_FULL_DAILY&day=toc-full`;
 const CORPUS_URL = `${BASE}/SupportingFileAuthenticate?type=CORPUS`;
-const DAYS_AHEAD = 56;
+const DAYS_AHEAD = 29; // trains can be chosen 4 weeks before a tour (+1 day so the last day is whole)
 const WORK = process.env.RUNNER_TEMP ?? "/tmp";
 
 const { NR_USERNAME, NR_PASSWORD, TIMETABLE_DB_URL } = process.env;
