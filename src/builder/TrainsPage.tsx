@@ -124,6 +124,11 @@ export function TrainsPage(props: {
   }
 
   const beyond = validTo && draft.date > validTo;
+  // Trains already caught: to a ticked-off pub, out of one (a tick means you've
+  // left), or the first train once the tour's started.
+  const done = props.doneStops ?? new Set<string>();
+  const taken = (l: Leg) =>
+    (!!l.toPub && done.has(l.toPub)) || (!!l.fromPub && done.has(l.fromPub)) || (!l.fromPub && done.size > 0);
   // The first train, from the start (where people can join along the way).
   const first = plan?.legs[0] && !plan.legs[0].leg.fromPub && !plan.legs[0].leg.home && plan.legs[0].train ? plan.legs[0] : null;
   const unsaved = plan?.legs.some((p) => p.train && !p.chosen);
@@ -180,7 +185,7 @@ export function TrainsPage(props: {
                     )}
                     <Step time={p.train ? hhmm(p.train.dep) : "–"} dot={isFinish ? "finish" : "train"}>
                       <Pressable
-                        disabled={locked || !!(p.leg.toPub && props.doneStops?.has(p.leg.toPub))}
+                        disabled={locked || taken(p.leg)}
                         onPress={() => setSwap(p)}
                         style={({ pressed }) => [styles.trainCard, (p.tooEarly || !p.train) && styles.trainCardBad, pressed && { opacity: 0.7 }]}
                       >
@@ -189,9 +194,9 @@ export function TrainsPage(props: {
                             {p.train?.isBus ? "🚌 " : "🚆 "}
                             {p.leg.fromName} → {p.leg.toName}
                           </Text>
-                          {!locked && !(p.leg.toPub && props.doneStops?.has(p.leg.toPub)) ? (
+                          {!locked && !taken(p.leg) ? (
                             <Text style={styles.change}>Change</Text>
-                          ) : p.leg.toPub && props.doneStops?.has(p.leg.toPub) ? (
+                          ) : taken(p.leg) ? (
                             <Text style={styles.doneTag}>✅ Taken</Text>
                           ) : null}
                         </View>
@@ -220,7 +225,7 @@ export function TrainsPage(props: {
                             date={draft.date}
                             dep={p.train!.dep}
                             chosen={draft.pickups}
-                            locked={locked}
+                            locked={locked || taken(p.leg)}
                             onChange={props.onPickups}
                           />
                         )}
