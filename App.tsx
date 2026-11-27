@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { forgetJoined, getJoined, leaveTour, rememberJoined, type Joined } from "./src/api";
 import { clearAllAlerts } from "./src/notifications";
 import { BuilderApp, type BuilderStart } from "./src/builder/BuilderApp";
-import { getAccount } from "./src/builder/builderApi";
+import { getAccount, myTours } from "./src/builder/builderApi";
 import { CodeScreen } from "./src/CodeScreen";
 import { LoadingScreen } from "./src/LoadingScreen";
 import { TourScreen } from "./src/TourScreen";
@@ -26,12 +26,31 @@ export default function App() {
   const [hasAccount, setHasAccount] = useState(false);
 
   useEffect(() => {
-    getJoined().then((j) => {
-      // Not on a tour: make sure no old tour alerts are left on the phone.
-      if (!j) clearAllAlerts();
-      setJoined(j);
-    });
-    getAccount().then((a) => setHasAccount(!!a));
+    (async () => {
+      const j = await getJoined();
+      const account = await getAccount();
+      setHasAccount(!!account);
+      if (j || !account) {
+        // Not on a tour: make sure no old tour alerts are left on the phone.
+        if (!j) clearAllAlerts();
+        setJoined(j);
+        return;
+      }
+      // Signed in: on a tour day, open that tour; otherwise My tours.
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+      const t = await myTours()
+        .then((list) => list.find((x) => x.crawl_date === today))
+        .catch(() => undefined);
+      if (t) {
+        const tj: Joined = { crawlId: t.id, role: t.role };
+        rememberJoined(tj);
+        setJoined(tj);
+      } else {
+        clearAllAlerts();
+        setBuilder("tours");
+        setJoined(null);
+      }
+    })();
   }, []);
 
   const handleLeave = useCallback(async () => {
@@ -42,13 +61,21 @@ export default function App() {
     if (hasAccount) setBuilder("tours");
   }, [joined, hasAccount]);
 
-  // Accounts: back to My tours without leaving the tour.
+  // Accounts: back to My tours without leaving the tour (its alerts stay on).
   const handleBack = useCallback(async () => {
-    await clearAllAlerts();
     await forgetJoined();
     setJoined(null);
     setBuilder("tours");
   }, []);
+
+  // Organisers with an account: from the tour view to its settings in the builder.
+  const handleSettings = useCallback(async () => {
+    const id = joined?.crawlId;
+    if (!id) return;
+    await forgetJoined();
+    setJoined(null);
+    setBuilder({ editId: id, page: "stops" });
+  }, [joined]);
 
   if (joined === undefined) {
     return <LoadingScreen />;
@@ -85,6 +112,7 @@ export default function App() {
       role={joined.role}
       onLeave={handleLeave}
       onBack={hasAccount ? handleBack : undefined}
+      onSettings={hasAccount ? handleSettings : undefined}
       onChooseTrains={
         hasAccount
           ? async () => {

@@ -1,6 +1,7 @@
 import type { Draft, DraftStop } from "./builderApi";
 import { tourLegs } from "./legs";
 import { walkBetween } from "./planner";
+import type { ConnectionRow, NodeRow, TourData } from "../planFromDb";
 
 /**
  * The rows the tour-day view reads: the stops in order (start, pubs, and
@@ -59,4 +60,63 @@ export function tourRows(d: Draft, stops: DraftStop[], startName: string, endNam
     });
   }
   return { nodes, connections };
+}
+
+/**
+ * The tour as the tour-day screen would load it, straight from the builder
+ * (unsaved changes included), for the Preview page. Null until every train
+ * is chosen.
+ */
+export function previewTourData(d: Draft, stationName: (crs: string) => string): TourData | null {
+  if (!d.startCrs || d.stops.length === 0) return null;
+  const { nodes, connections } = tourRows(d, d.stops, stationName(d.startCrs), d.endCrs ? stationName(d.endCrs) : undefined);
+  if (connections.length === 0) return null;
+  const byPub = new Map(d.stops.map((s) => [s.pubName, s]));
+  const crs = new Set<string>([d.startCrs, ...(d.endCrs ? [d.endCrs] : []), ...d.stops.map((s) => s.crs)]);
+  return {
+    crawl: {
+      id: d.id ?? "preview",
+      name: d.name || "Your tour",
+      crawl_date: d.date,
+      share_code: d.shareCode ?? "",
+      station_buffer_min: d.buffer,
+      tight_stay_min: 15,
+      status: "planning",
+      is_test: false,
+    },
+    nodes: nodes.map((n) => {
+      const pub = n.type === "pub" ? byPub.get(n.label as string) : undefined;
+      return {
+        id: `preview-${n.position}`,
+        position: n.position as number,
+        type: n.type as NodeRow["type"],
+        label: n.label as string,
+        station_crs: (n.station_crs as string) ?? null,
+        available_from: (n.available_from as string) ?? null,
+        weight: null,
+        fixed_stay_min: null,
+        min_stay_min: null,
+        default_stay_min: (n.default_stay_min as number) ?? null,
+        completed_at: null,
+        venue: pub ? { name: pub.pubName, address: pub.street } : null,
+      };
+    }),
+    connections: connections.map((c) => ({
+      id: `preview-c${c.position}`,
+      position: c.position as number,
+      kind: c.kind as ConnectionRow["kind"],
+      walk_minutes: (c.walk_minutes as number) ?? null,
+      walk_to_station: (c.walk_to_station as number) ?? null,
+      walk_from_station: (c.walk_from_station as number) ?? null,
+      from_crs: (c.from_crs as string) ?? null,
+      to_crs: (c.to_crs as string) ?? null,
+      scheduled_dep: (c.scheduled_dep as string) ?? null,
+      scheduled_arr: (c.scheduled_arr as string) ?? null,
+      service_id: null,
+      is_last_train_home: !!c.is_last_train_home,
+      also_board_at: [],
+    })),
+    stations: [...crs].map((x) => ({ crs: x, name: stationName(x) })),
+    live: [],
+  } as TourData;
 }

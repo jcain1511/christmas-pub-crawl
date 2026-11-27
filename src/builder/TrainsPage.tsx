@@ -102,14 +102,19 @@ export function TrainsPage(props: {
           </Text>
         </View>
         <Text style={ui.hint}>The journeys so far:</Text>
-        {trains.map((l) => (
-          <Row
-            key={l.key}
-            icon={l.home ? "🏠" : "🚆"}
-            title={`${l.fromName} → ${l.toName}`}
-            sub={l.home ? `${l.toCrs === draft.startCrs ? "Home" : "Last train"}, around your finish time (${draft.finishBy})` : l.fromPub ? `After ${l.fromPub}` : `From ${draft.startTime}`}
-          />
-        ))}
+        <View style={styles.timeline}>
+          {trains.map((l, i) => (
+            <Step key={l.key} time="–" dot={l.home ? "finish" : "train"} last={i === trains.length - 1} title={`${l.fromName} → ${l.toName}`}>
+              <Text style={styles.pubSub}>
+                {l.home
+                  ? `${l.toCrs === draft.startCrs ? "Home" : "Last train"}, around your finish time (${draft.finishBy})`
+                  : l.fromPub
+                    ? `After ${l.fromPub}`
+                    : `From ${draft.startTime}`}
+              </Text>
+            </Step>
+          ))}
+        </View>
       </>
     );
   }
@@ -141,91 +146,97 @@ export function TrainsPage(props: {
       {!plan && !error && <ActivityIndicator color={C.red} style={{ marginVertical: 20 }} />}
 
       {plan && (
-        <>
-          <Row icon="🚉" title={`Start at ${legs[0]?.fromName ?? ""}`} sub={`From ${draft.startTime}`} />
+        <View style={styles.timeline}>
+          <Step time={draft.startTime} dot="start" title={`Start at ${legs[0]?.fromName ?? ""}`} />
           {plan.legs.map((p, i) => {
+            const fromStop = p.leg.fromPub ? stopByPub.get(p.leg.fromPub) : undefined;
+            const toStop = p.leg.toPub ? stopByPub.get(p.leg.toPub) : undefined;
             const pubTimes = timesFor(p.leg.toPub);
+            const isFinish = p.leg.home;
             return (
               <View key={p.leg.key + i}>
                 {p.leg.kind === "walk" ? (
-                  <WalkRow
+                  <Walk
                     text={`${mins(p.walkMinutes ?? 5)} walk to ${p.leg.toPub}`}
-                    url={
-                      stopByPub.get(p.leg.fromPub ?? "") && stopByPub.get(p.leg.toPub ?? "")
-                        ? walkUrl(placeOf(stopByPub.get(p.leg.fromPub!)!), placeOf(stopByPub.get(p.leg.toPub!)!))
-                        : undefined
-                    }
+                    url={fromStop && toStop ? walkUrl(placeOf(fromStop), placeOf(toStop)) : undefined}
                   />
                 ) : (
                   <>
-                  {p.leg.fromPub && stopByPub.get(p.leg.fromPub) && (
-                    <WalkRow
-                      text={`${mins(stopByPub.get(p.leg.fromPub)!.walkTo)} walk back to ${p.leg.fromName} station`}
-                      url={walkUrl(placeOf(stopByPub.get(p.leg.fromPub)!), stationOf(p.leg.fromName))}
-                    />
-                  )}
-                  <Pressable disabled={locked} onPress={() => setSwap(p)} style={({ pressed }) => [styles.train, p.leg.home && styles.home, pressed && { opacity: 0.7 }]}>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.trainTitle}>
-                        {p.leg.home ? (p.leg.toCrs === draft.startCrs ? "🏠 " : "🏁 ") : p.train?.isBus ? "🚌 " : "🚆 "}
-                        {p.leg.fromName} → {p.leg.toName}
-                      </Text>
-                      {!locked && <Text style={styles.change}>Change</Text>}
-                    </View>
-                    {p.train ? (
-                      <>
-                        <Text style={styles.trainTimes}>
-                          {hhmm(p.train.dep)} → {hhmm(p.train.arr)}
+                    {fromStop && (
+                      <Walk
+                        text={`${mins(fromStop.walkTo)} walk to ${p.leg.fromName} station`}
+                        url={walkUrl(placeOf(fromStop), stationOf(p.leg.fromName))}
+                      />
+                    )}
+                    <Step time={p.train ? hhmm(p.train.dep) : "–"} dot={isFinish ? "finish" : "train"}>
+                      <Pressable
+                        disabled={locked}
+                        onPress={() => setSwap(p)}
+                        style={({ pressed }) => [styles.trainCard, (p.tooEarly || !p.train) && styles.trainCardBad, pressed && { opacity: 0.7 }]}
+                      >
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.trainTitle} numberOfLines={1}>
+                            {p.train?.isBus ? "🚌 " : "🚆 "}
+                            {p.leg.fromName} → {p.leg.toName}
+                          </Text>
+                          {!locked && <Text style={styles.change}>Change</Text>}
+                        </View>
+                        {p.train ? (
                           <Text style={styles.trainMeta}>
-                            {"  "}
-                            {mins(p.train.arr - p.train.dep)}
+                            Arrives {hhmm(p.train.arr)} · {mins(p.train.arr - p.train.dep)}
                             {p.train.dest ? ` · to ${p.train.dest}` : ""}
                             {p.train.isBus ? " · replacement bus" : ""}
                           </Text>
-                        </Text>
-                        <Text style={[styles.badge, p.chosen ? styles.badgeChosen : styles.badgeSuggested]}>
-                          {p.chosen ? "Your choice" : "Suggested"}
-                        </Text>
-                        {p.tooEarly && <Text style={ui.error}>This leaves before you could get there. Pick a later one.</Text>}
-                        {p.late && <Text style={styles.warnText}>No train home by {draft.finishBy}, so this is the first one after.</Text>}
-                      </>
-                    ) : (
-                      <Text style={ui.error}>No train found for this journey on this day.</Text>
+                        ) : (
+                          <Text style={ui.error}>No train found on this day.</Text>
+                        )}
+                        <View style={styles.tags}>
+                          {p.train && (
+                            <Text style={[styles.badge, p.chosen ? styles.badgeChosen : styles.badgeSuggested]}>
+                              {p.chosen ? "Your choice" : "Suggested"}
+                            </Text>
+                          )}
+                          {isFinish && <Text style={[styles.badge, styles.badgeHome]}>{p.leg.toCrs === draft.startCrs ? "Home" : "Last train"}</Text>}
+                        </View>
+                        {p.tooEarly && <Text style={ui.error}>Leaves before you could get there. Pick a later one.</Text>}
+                        {p.late && <Text style={styles.warnText}>None by {draft.finishBy}, so this is the first after.</Text>}
+                      </Pressable>
+                    </Step>
+                    {toStop && (
+                      <Walk
+                        text={`${mins(toStop.walkFrom)} walk from ${p.leg.toName} station`}
+                        url={walkUrl(stationOf(p.leg.toName), placeOf(toStop))}
+                      />
                     )}
-                  </Pressable>
-                  {p.leg.toPub && stopByPub.get(p.leg.toPub) && (
-                    <WalkRow
-                      text={`${mins(stopByPub.get(p.leg.toPub)!.walkFrom)} walk from ${p.leg.toName} station`}
-                      url={walkUrl(stationOf(p.leg.toName), placeOf(stopByPub.get(p.leg.toPub)!))}
-                    />
-                  )}
                   </>
                 )}
                 {p.leg.toPub && (
-                  <Row
-                    icon="🍺"
-                    title={p.leg.toPub}
-                    sub={
-                      pubTimes?.arrive != null
-                        ? pubTimes.leave != null
-                          ? `${hhmm(pubTimes.arrive)} – ${hhmm(pubTimes.leave)} · ${duration(pubTimes.pubTime ?? 0)} in the pub`
-                          : `From ${hhmm(pubTimes.arrive)} · till the end`
-                        : undefined
-                    }
-                    tight={pubTimes?.pubTime != null && pubTimes.pubTime < 20}
-                  />
+                  <Step time={pubTimes?.arrive != null ? hhmm(pubTimes.arrive) : "–"} dot="pub" title={p.leg.toPub}>
+                    {pubTimes?.arrive != null && (
+                      <Text style={[styles.pubSub, pubTimes.pubTime != null && pubTimes.pubTime < 20 && styles.pubTight]}>
+                        {pubTimes.leave != null
+                          ? `🍺 ${duration(pubTimes.pubTime ?? 0)} here · leave ${hhmm(pubTimes.leave)}`
+                          : "🍺 Till the end"}
+                      </Text>
+                    )}
+                  </Step>
                 )}
               </View>
             );
           })}
           {plan.homeBy != null && (
-            <Row
-              icon="🏁"
+            <Step
+              time={hhmm(plan.homeBy)}
+              dot="end"
+              last
               title={`${legs[legs.length - 1]?.toCrs === draft.startCrs ? "Back at" : "Finish at"} ${legs[legs.length - 1]?.toName}`}
-              sub={`By ${hhmm(plan.homeBy)}`}
             />
           )}
+        </View>
+      )}
 
+      {plan && (
+        <>
           {!locked && unsaved && <Button label="Keep these trains" kind="green" onPress={keepAll} />}
           {!unsaved && !props.dirty && draft.ready && props.onOpenTour && (
             <View style={styles.ready}>
@@ -233,11 +244,11 @@ export function TrainsPage(props: {
               <Button label="👀 Open the tour-day view" kind="green" onPress={props.onOpenTour} />
             </View>
           )}
-          {!unsaved && props.dirty && (
-            <Text style={[ui.hint, { textAlign: "center" }]}>Save the tour to make it ready for the day.</Text>
-          )}
+          {!unsaved && props.dirty && <Text style={[ui.hint, { textAlign: "center" }]}>Save the tour to make it ready for the day.</Text>}
           {!locked && Object.keys(draft.trains).length > 0 && (
-            <Button label="Suggest them all again" kind="ghost" onPress={() => onTrains({})} />
+            <Pressable onPress={() => onTrains({})} hitSlop={8} style={{ alignSelf: "center" }}>
+              <Text style={styles.resetLink}>Suggest them all again</Text>
+            </Pressable>
           )}
           <Text style={styles.credit}>Timetable: Network Rail (Open Government Licence)</Text>
         </>
@@ -264,27 +275,52 @@ export function TrainsPage(props: {
   );
 }
 
-function WalkRow(props: { text: string; url?: string }) {
+/** One point on the day's timeline: a time on the left, a dot on the line, details on the right. */
+function Step(props: {
+  time: string;
+  dot: "start" | "train" | "pub" | "finish" | "end";
+  title?: string;
+  last?: boolean;
+  children?: React.ReactNode;
+}) {
+  const dotStyle = {
+    start: styles.dotStart,
+    train: styles.dotTrain,
+    pub: styles.dotPub,
+    finish: styles.dotFinish,
+    end: styles.dotStart,
+  }[props.dot];
   return (
-    <Pressable
-      disabled={!props.url}
-      onPress={() => props.url && Linking.openURL(props.url)}
-      style={({ pressed }) => [styles.walk, pressed && { opacity: 0.6 }]}
-    >
-      <Text style={styles.walkText}>🚶 {props.text}</Text>
-      {props.url && <Text style={styles.walkLink}>Directions ›</Text>}
-    </Pressable>
+    <View style={styles.step}>
+      <Text style={styles.stepTime}>{props.time}</Text>
+      <View style={styles.rail}>
+        <View style={[styles.dot, dotStyle]} />
+        {!props.last && <View style={styles.line} />}
+      </View>
+      <View style={styles.stepBody}>
+        {props.title ? <Text style={styles.stepTitle}>{props.title}</Text> : null}
+        {props.children}
+      </View>
+    </View>
   );
 }
 
-function Row(props: { icon: string; title: string; sub?: string; tight?: boolean }) {
+/** A walk between steps: small and grey, with directions. */
+function Walk(props: { text: string; url?: string }) {
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowIcon}>{props.icon}</Text>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowTitle}>{props.title}</Text>
-        {props.sub ? <Text style={[ui.muted, props.tight && { color: C.amber, fontWeight: "700" }]}>{props.sub}</Text> : null}
+    <View style={styles.step}>
+      <View style={styles.stepTimeBlank} />
+      <View style={styles.rail}>
+        <View style={styles.line} />
       </View>
+      <Pressable
+        disabled={!props.url}
+        onPress={() => props.url && Linking.openURL(props.url)}
+        style={({ pressed }) => [styles.walk, pressed && { opacity: 0.6 }]}
+      >
+        <Text style={styles.walkText}>🚶 {props.text}</Text>
+        {props.url && <Text style={styles.walkLink}>Directions ›</Text>}
+      </Pressable>
     </View>
   );
 }
@@ -359,23 +395,40 @@ const tabular = { fontVariant: ["tabular-nums" as const] };
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  row: { flexDirection: "row", gap: 10, paddingVertical: 4, paddingHorizontal: 4 },
-  rowIcon: { fontSize: 18, width: 26, textAlign: "center" },
-  rowTitle: { color: C.ink, fontWeight: "800", fontSize: 15 },
   train: { backgroundColor: C.card, borderRadius: 14, padding: 14, marginVertical: 4, borderLeftWidth: 4, borderLeftColor: C.green },
   home: { borderLeftColor: C.gold },
   trainTitle: { color: C.ink, fontWeight: "800", fontSize: 15, flexShrink: 1 },
   trainTimes: { color: C.ink, fontWeight: "900", fontSize: 18, marginTop: 4, ...tabular },
-  trainMeta: { color: C.muted, fontWeight: "500", fontSize: 13 },
+  trainMeta: { color: C.muted, fontWeight: "500", fontSize: 13, marginTop: 2 },
   change: { color: C.red, fontWeight: "800" },
-  badge: { alignSelf: "flex-start", fontSize: 11, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden", marginTop: 6 },
+  badge: { alignSelf: "flex-start", fontSize: 11, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden" },
   badgeChosen: { backgroundColor: C.greenSoft, color: C.green },
   badgeSuggested: { backgroundColor: C.goldSoft, color: C.amber },
   warn: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
   warnText: { color: C.amber, fontWeight: "600" },
   credit: { color: C.muted, fontSize: 10, textAlign: "center", marginTop: 6 },
-  walk: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4, paddingLeft: 40, paddingRight: 4 },
-  walkText: { color: C.muted, flex: 1, ...{ fontVariant: ["tabular-nums" as const] } },
+  timeline: { marginTop: 4 },
+  step: { flexDirection: "row", alignItems: "stretch" },
+  stepTime: { width: 48, color: C.ink, fontWeight: "800", fontSize: 14, paddingTop: 1, ...tabular },
+  stepTimeBlank: { width: 48 },
+  rail: { width: 22, alignItems: "center" },
+  line: { flex: 1, width: 2, backgroundColor: C.line, minHeight: 8 },
+  dot: { width: 12, height: 12, borderRadius: 6, marginTop: 4, borderWidth: 2, borderColor: "#fff" },
+  dotStart: { backgroundColor: C.ink },
+  dotTrain: { backgroundColor: C.green },
+  dotPub: { backgroundColor: C.red },
+  dotFinish: { backgroundColor: C.gold },
+  stepBody: { flex: 1, paddingBottom: 14, paddingLeft: 6 },
+  stepTitle: { color: C.ink, fontWeight: "800", fontSize: 16 },
+  pubSub: { color: C.muted, marginTop: 2, ...tabular },
+  pubTight: { color: C.amber, fontWeight: "700" },
+  trainCard: { backgroundColor: C.card, borderRadius: 12, padding: 12, marginTop: -2, borderWidth: 1.5, borderColor: C.line },
+  trainCardBad: { borderColor: C.red },
+  tags: { flexDirection: "row", gap: 6, marginTop: 6 },
+  badgeHome: { backgroundColor: C.goldSoft, color: C.amber },
+  resetLink: { color: C.muted, fontWeight: "700", textDecorationLine: "underline" },
+  walk: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, paddingLeft: 6 },
+  walkText: { color: C.muted, flex: 1, fontSize: 13, ...tabular },
   walkLink: { color: C.green, fontWeight: "800" },
   ready: { backgroundColor: C.greenSoft, borderRadius: 14, padding: 14, gap: 10 },
   readyText: { color: C.green, fontWeight: "700" },

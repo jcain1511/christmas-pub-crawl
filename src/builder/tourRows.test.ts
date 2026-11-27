@@ -51,3 +51,21 @@ describe("tourRows finishing elsewhere", () => {
     expect(connections.at(-1)).toMatchObject({ from_crs: "RYE", to_crs: "HGS" });
   });
 });
+
+describe("previewTourData", () => {
+  it("builds what the tour-day screen reads, and it plans", async () => {
+    const { previewTourData } = await import("./tourRows");
+    const { planFromDb } = await import("../planFromDb");
+    const s = [stop("a", "TBW", "Opera House"), stop("b", "RYE", "Waterworks")];
+    const d = draft(s, { "AFK>TBW": { dep: "11:10", arr: "12:00" }, "TBW>RYE": { dep: "13:40", arr: "14:40" }, "home:RYE>AFK": { dep: "22:30", arr: "22:52" } });
+    const data = previewTourData(d, (c) => c)!;
+    expect(data.nodes.map((n) => n.type)).toEqual(["origin", "pub", "pub", "end"]);
+    const built = planFromDb(data);
+    expect(built.plan.connections).toHaveLength(3);
+  });
+  it("is null until every train is chosen", async () => {
+    const { previewTourData } = await import("./tourRows");
+    const s = [stop("a", "TBW", "Opera House")];
+    expect(previewTourData(draft(s, {}), (c) => c)).toBeNull();
+  });
+});

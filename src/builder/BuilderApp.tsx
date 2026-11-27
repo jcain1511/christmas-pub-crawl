@@ -42,9 +42,9 @@ type Screen =
   | { name: "landing" }
   | { name: "signin" }
   | { name: "tours" }
-  | { name: "edit"; id: string | null; page?: "stops" | "trains" | "share" };
+  | { name: "edit"; id: string | null; page?: "stops" | "trains" | "share" | "preview" };
 
-export type BuilderStart = "landing" | "tours" | { editId: string; page: "trains" };
+export type BuilderStart = "landing" | "tours" | { editId: string; page: "stops" | "trains" };
 
 export function BuilderApp(props: {
   start: BuilderStart;
@@ -468,12 +468,15 @@ function MyTours(props: {
     load();
   }, [load]);
 
-  const upcoming = (tours ?? []).filter((t) => t.crawl_date >= today()).reverse();
+  const todays = (tours ?? []).filter((t) => t.crawl_date === today());
+  const upcoming = (tours ?? []).filter((t) => t.crawl_date > today()).reverse();
   const past = (tours ?? []).filter((t) => t.crawl_date < today());
 
   // Tours you organise open in the builder; ones you've joined open the tour itself.
   // (Only tours you've joined as a member open the tour itself.)
-  const open = (t: TourSummary) => (t.role === "member" ? props.onOpenTour(t) : props.onOpen(t.id));
+  // On the day itself, everyone (organisers too) goes straight to the tour view.
+  const open = (t: TourSummary) =>
+    t.role === "member" || t.crawl_date === today() ? props.onOpenTour(t) : props.onOpen(t.id);
 
   const leave = (t: TourSummary) =>
     Alert.alert(
@@ -577,6 +580,18 @@ function MyTours(props: {
         {error ? <Text style={ui.error}>{error}</Text> : null}
         {!tours && !error ? <ActivityIndicator color={C.red} style={{ marginTop: 20 }} /> : null}
 
+        {todays.map((t) => (
+          <Pressable key={t.id} onPress={() => open(t)} style={({ pressed }) => [ui.card, styles.todayCard, pressed && { opacity: 0.8 }]}>
+            <Text style={styles.todayKicker}>🎉 TODAY</Text>
+            <Text style={styles.tourName}>{t.name}</Text>
+            <Text style={ui.muted}>
+              {t.stops} {t.stops === 1 ? "pub" : "pubs"}
+              {t.people != null ? ` · ${peopleLabel(t.people)}` : ""}
+            </Text>
+            <Text style={styles.todayOpen}>Open the tour ›</Text>
+          </Pressable>
+        ))}
+
         {upcoming.length > 0 && <Text style={ui.sectionTitle}>Coming up</Text>}
         {upcoming.map((t) => (
           <Pressable key={t.id} onPress={() => open(t)} style={({ pressed }) => [ui.card, pressed && { opacity: 0.7 }]}>
@@ -674,6 +689,9 @@ const styles = StyleSheet.create({
   leaveLink: { color: C.muted, fontWeight: "700" },
   hello: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   twoButtons: { flexDirection: "row", gap: 10 },
+  todayCard: { borderWidth: 3, borderColor: C.gold, backgroundColor: C.goldSoft },
+  todayKicker: { color: C.amber, fontWeight: "900", letterSpacing: 1, fontSize: 12, marginBottom: 2 },
+  todayOpen: { color: C.red, fontWeight: "900", marginTop: 8, textAlign: "right" },
   helloText: { fontSize: 20, fontWeight: "800", color: C.ink },
   checks: { backgroundColor: C.card, borderRadius: 12, padding: 12, gap: 4 },
   check: { color: C.muted, ...ui.tabular },

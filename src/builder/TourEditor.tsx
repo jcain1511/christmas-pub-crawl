@@ -34,6 +34,8 @@ import {
 import { keepValidTrains, tourLegs } from "./legs";
 import { TRAIN_WINDOW_DAYS, trainsOpenOn } from "./planner";
 import { TrainsPage } from "./TrainsPage";
+import { previewTourData } from "./tourRows";
+import { TourScreen } from "../TourScreen";
 import { REGIONS, REGION_STATIONS, findStation, type RegionStation } from "./regionStations";
 import { Button, Header, Section, Stepper, ui } from "./ui";
 
@@ -63,7 +65,7 @@ export function TourEditor({
   onBack: () => void;
   /** Open the tour-day view (the live tour screen) for this tour. */
   onOpenTour: (id: string) => void;
-  initialPage?: "stops" | "trains" | "share";
+  initialPage?: "stops" | "trains" | "share" | "preview";
 }) {
   const [draft, setDraft] = useState<Draft | null>(id ? null : blank());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function TourEditor({
   const [people, setPeople] = useState<{ total: number; with_account: number } | null>(null);
   const [organisers, setOrganisers] = useState<Organiser[]>([]);
   const [peopleList, setPeopleList] = useState<Person[]>([]);
-  const [page, setPage] = useState<"stops" | "trains" | "share">(initialPage);
+  const [page, setPage] = useState<"stops" | "trains" | "share" | "preview">(initialPage);
 
   useEffect(() => {
     if (!id) return;
@@ -186,6 +188,7 @@ export function TourEditor({
   }
 
   const start = draft.startCrs ? findStation(draft.startCrs) : undefined;
+  const previewData = page === "preview" ? previewTourData(draft, (crs) => findStation(crs)?.name ?? crs) : null;
   const finish = draft.endCrs ? findStation(draft.endCrs) : undefined;
   const legs = tourLegs(
     start ? { crs: start.crs, stationName: start.name } : null,
@@ -203,6 +206,7 @@ export function TourEditor({
             ["stops", "1 · Stops"],
             ["trains", "2 · Trains"],
             ["share", "3 · People"],
+            ["preview", "4 · Preview"],
           ] as const
         ).map(([k, label]) => (
           <Pressable key={k} onPress={() => setPage(k)} style={[styles.tab, page === k && styles.tabOn]}>
@@ -210,7 +214,17 @@ export function TourEditor({
           </Pressable>
         ))}
       </View>
+      {page === "preview" && previewData ? (
+        <TourScreen crawlId={draft.id ?? "preview"} role="member" onLeave={() => {}} preview={previewData} />
+      ) : (
       <ScrollView contentContainerStyle={ui.body} keyboardShouldPersistTaps="handled">
+        {page === "preview" && (
+          <View style={styles.banner}>
+            <Text style={styles.bannerText}>
+              👀 The preview shows the tour exactly as everyone will see it on the day. Add your pubs and keep the trains (page 2) to see it.
+            </Text>
+          </View>
+        )}
         {locked && (
           <View style={styles.banner}>
             <Text style={styles.bannerText}>This tour's date has passed, so it's kept as it was. Build a new one for your next crawl!</Text>
@@ -392,9 +406,12 @@ export function TourEditor({
           <SharePage draft={draft} people={people} peopleList={peopleList} organisers={organisers} />
         )}
 
-        {!locked && <Button label={draft.id ? "Save changes" : "Save tour"} onPress={save} busy={saving} disabled={!dirty && !!draft.id} />}
+        {!locked && (page === "stops" || page === "trains") && (
+          <Button label={draft.id ? "Save changes" : "Save tour"} onPress={save} busy={saving} disabled={!dirty && !!draft.id} />
+        )}
         {!locked && draft.id && draft.isOwner && page === "stops" && <Button label="Delete this tour" kind="danger" onPress={remove} />}
       </ScrollView>
+      )}
 
       {picking && (
         <StationSearch
@@ -685,10 +702,10 @@ function CalendarSheet(props: { value: string; min: string; onPick: (d: string) 
 
 const styles = StyleSheet.create({
   banner: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
-  tabs: { flexDirection: "row", backgroundColor: C.redDark, paddingHorizontal: 10, paddingVertical: 8, gap: 6 },
+  tabs: { flexDirection: "row", backgroundColor: C.redDark, paddingHorizontal: 8, paddingVertical: 8, gap: 4 },
   tab: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center" },
   tabOn: { backgroundColor: C.bg },
-  tabText: { color: "#F6D7D7", fontWeight: "800" },
+  tabText: { color: "#F6D7D7", fontWeight: "800", fontSize: 13 },
   tabTextOn: { color: C.red },
   homeCard: { borderWidth: 2, borderColor: C.gold },
   tickRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },

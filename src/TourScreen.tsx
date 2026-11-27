@@ -40,10 +40,19 @@ export function TourScreen({
   onLeave: leaveApp,
   onBack,
   onChooseTrains,
+  onSettings,
+  preview,
 }: {
   crawlId: string;
   role: Role;
   onLeave: () => void;
+  /** Signed-in organisers: back to this tour's settings in the builder. */
+  onSettings?: () => void;
+  /**
+   * Builder preview: show this tour as everyone will see it on the day,
+   * from data supplied here (nothing loaded, no alerts, no ticking).
+   */
+  preview?: TourData;
   /** Signed-in accounts: back to My tours (without leaving). */
   onBack?: () => void;
   /** Signed-in organisers: open this tour's Trains page in the builder. */
@@ -54,8 +63,8 @@ export function TourScreen({
 
   // Opening a tour lets this phone schedule alerts again.
   useEffect(() => {
-    allowAlerts();
-  }, [crawlId]);
+    if (!preview) allowAlerts();
+  }, [crawlId, preview]);
 
   const [data, setData] = useState<TourData | null>(null);
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
@@ -65,7 +74,7 @@ export function TourScreen({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [previewAsMember, setPreviewAsMember] = useState(false);
-  const isAdmin = role === "admin" && !previewAsMember;
+  const isAdmin = role === "admin" && !previewAsMember && !preview;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [alertInfo, setAlertInfo] = useState<string | null>(null);
   const [pickingLeg, setPickingLeg] = useState<number | null>(null);
@@ -94,6 +103,7 @@ export function TourScreen({
   const loading = useRef(false);
   const gotFresh = useRef(false);
   const refresh = useCallback(async () => {
+    if (preview) return;
     if (loading.current) return;
     loading.current = true;
     setUpdating(true);
@@ -118,7 +128,15 @@ export function TourScreen({
     }
   }, [crawlId, onLeave]);
 
+  // Preview: the builder's data, updated as it changes.
   useEffect(() => {
+    if (!preview) return;
+    setData(preview);
+    setUpdating(false);
+  }, [preview]);
+
+  useEffect(() => {
+    if (preview) return;
     // Open straight away with the copy saved last time, then update it.
     let cancelled = false;
     readCachedTour(crawlId).then((cached) => {
@@ -180,15 +198,16 @@ export function TourScreen({
 
   // Ask once for permission. Admins also register for train alerts from the server.
   useEffect(() => {
+    if (preview) return;
     ensurePermission().then((ok) => {
       if (ok && role === "admin") registerForPush();
     });
-  }, [role]);
+  }, [role, preview]);
 
   // Everyone: 10-minute + leave-now alerts, re-scheduled whenever times or ticks change.
   const runSync = useCallback(
     async (force = false) => {
-      if (!data || !plan || !schedule || !built) return;
+      if (preview || !data || !plan || !schedule || !built) return;
       await syncLeaveAlerts({
         tourId: crawlId,
         crawlDate: data.crawl.crawl_date,
@@ -209,7 +228,7 @@ export function TourScreen({
 
   const [celebrate, setCelebrate] = useState<string[] | null>(null);
   useEffect(() => {
-    if (!built) return;
+    if (!built || preview) return;
     const completed = built.plan.nodes.filter((n) => n.type === "pub" && built.done[n.id]);
     (async () => {
       const raw = await AsyncStorage.getItem(SEEN_KEY(crawlId)).catch(() => null);
@@ -229,7 +248,7 @@ export function TourScreen({
   // Coming back to the app: fetch the latest (ticks → celebration) and jump to "up next".
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active") return;
+      if (state !== "active" || preview) return;
       refresh();
       const id = nextIdRef.current;
       if (!isAdminRef.current && id && blockY.current[id] != null) setTimeout(() => scrollToY(blockY.current[id]), 400);
@@ -515,7 +534,7 @@ export function TourScreen({
         </View>
       </Modal>
 
-      <View style={styles.header}>
+      <View style={[styles.header, preview && styles.headerPreview]}>
         <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️   ✨   ❄️</Text>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
@@ -730,14 +749,21 @@ export function TourScreen({
         })}
 
         <Text style={styles.footer}>🎄 Merry Christmas · drink responsibly · mind the gap 🎅</Text>
-        {onBack && (
+        {!preview && onSettings && role === "admin" && (
+          <Pressable onPress={onSettings} style={{ alignSelf: "center", padding: 8 }}>
+            <Text style={styles.linkText}>⚙️ Tour settings (stops, trains, people)</Text>
+          </Pressable>
+        )}
+        {!preview && onBack && (
           <Pressable onPress={onBack} style={{ alignSelf: "center", padding: 8 }}>
             <Text style={styles.linkText}>‹ Back to My tours</Text>
           </Pressable>
         )}
-        <Pressable onPress={leave} style={{ alignSelf: "center", padding: 8 }}>
-          <Text style={styles.linkText}>Leave this tour</Text>
-        </Pressable>
+        {!preview && (
+          <Pressable onPress={leave} style={{ alignSelf: "center", padding: 8 }}>
+            <Text style={styles.linkText}>Leave this tour</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </View>
   );
@@ -1126,6 +1152,7 @@ const styles = StyleSheet.create({
   loadText: { color: C.muted, marginTop: 14, fontSize: 16, textAlign: "center" },
   linkText: { color: C.muted, textDecorationLine: "underline" },
 
+  headerPreview: { paddingTop: 14 },
   header: { backgroundColor: C.red, paddingTop: 52, paddingBottom: 16, paddingHorizontal: 20, borderBottomWidth: 6, borderBottomColor: C.green },
   snow: { color: "#F6D7D7", fontSize: 12, textAlign: "center", marginBottom: 8, opacity: 0.8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
