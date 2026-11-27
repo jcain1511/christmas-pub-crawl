@@ -321,6 +321,11 @@ export function TourEditor({
         <StationSearch
           title={picking === "start" ? "Where does the tour start?" : "Which station is the pub near?"}
           stations={stations}
+          near={
+            picking === "stop"
+              ? findStation(draft.stops.length ? draft.stops[draft.stops.length - 1].crs : draft.startCrs ?? "")
+              : undefined
+          }
           onClose={() => setPicking(null)}
           onPick={(st) => {
             if (picking === "start") changeStops(draft.stops, st.crs);
@@ -507,12 +512,31 @@ function SharePage({
 
 /* ------------------------------------------------------------------ */
 
-function StationSearch(props: { title: string; stations: RegionStation[]; onPick: (s: RegionStation) => void; onClose: () => void }) {
+/** Straight-line km between two stations. */
+function km(a: RegionStation, b: RegionStation) {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+function StationSearch(props: {
+  title: string;
+  stations: RegionStation[];
+  /** Sort nearest to this station first (the previous stop). */
+  near?: RegionStation;
+  onPick: (s: RegionStation) => void;
+  onClose: () => void;
+}) {
   const [q, setQ] = useState("");
   const shown = useMemo(() => {
     const f = q.trim().toLowerCase();
-    return props.stations.filter((s) => !f || s.name.toLowerCase().includes(f) || s.crs.toLowerCase() === f);
-  }, [q, props.stations]);
+    const list = props.stations
+      .filter((s) => !f || s.name.toLowerCase().includes(f) || s.crs.toLowerCase() === f)
+      .map((s) => ({ ...s, km: props.near ? km(props.near, s) : null }));
+    if (props.near) list.sort((a, b) => a.km! - b.km!);
+    return list;
+  }, [q, props.stations, props.near]);
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" visible onRequestClose={props.onClose}>
       <View style={[ui.screen, { padding: 18 }]}>
@@ -527,15 +551,15 @@ function StationSearch(props: { title: string; stations: RegionStation[]; onPick
           onChangeText={setQ}
           placeholder="Search stations"
           placeholderTextColor={C.muted}
-          autoFocus
           autoCorrect={false}
           style={[ui.input, { marginVertical: 12 }]}
         />
+        {props.near && !q.trim() && <Text style={[ui.hint, { marginBottom: 8 }]}>Nearest to {props.near.name} first</Text>}
         <ScrollView keyboardShouldPersistTaps="handled">
           {shown.map((s) => (
             <Pressable key={s.crs} onPress={() => props.onPick(s)} style={({ pressed }) => [styles.stationRow, pressed && { opacity: 0.6 }]}>
               <Text style={styles.value}>🚉 {s.name}</Text>
-              <Text style={ui.muted}>{s.crs}</Text>
+              <Text style={ui.muted}>{s.km != null ? (s.km < 0.5 ? "same station" : `${s.km.toFixed(s.km < 10 ? 1 : 0)} km`) : s.crs}</Text>
             </Pressable>
           ))}
           {shown.length === 0 && <Text style={[ui.hint, { textAlign: "center", padding: 16 }]}>No stations match.</Text>}
