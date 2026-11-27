@@ -541,16 +541,34 @@ export function TourScreen({
             <Text style={styles.title}>🎅 {data.crawl.name}</Text>
             <Text style={styles.subtitle}>{formatCrawlDate(data.crawl.crawl_date)} 🎄🍺</Text>
           </View>
-          {isAdmin && (
-            <Pressable
-              onPress={() => setSettingsOpen((v) => !v)}
-              hitSlop={12}
-              style={[styles.cog, settingsOpen && styles.cogOpen]}
-              accessibilityLabel="Settings"
-            >
-              <Text style={styles.cogText}>⚙️</Text>
-            </Pressable>
-          )}
+          <View style={styles.headerButtons}>
+            {!preview && data.crawl.share_code ? (
+              <Pressable
+                onPress={() =>
+                  Share.share({
+                    message: `Join "${data.crawl.name}" on ${formatCrawlDate(data.crawl.crawl_date)} 🍺🚆\nTour code: ${data.crawl.share_code}`,
+                  })
+                }
+                hitSlop={8}
+                style={[styles.cog, styles.shareBtn]}
+                accessibilityLabel="Share the tour code"
+              >
+                <Text style={styles.shareText}>Share</Text>
+              </Pressable>
+            ) : null}
+            {isAdmin && (
+              <Pressable
+                // Organisers with an account: the tour's settings in the builder.
+                // (Tours set up by code only keep the quick settings panel.)
+                onPress={() => (onSettings ? onSettings() : setSettingsOpen((v) => !v))}
+                hitSlop={12}
+                style={[styles.cog, settingsOpen && styles.cogOpen]}
+                accessibilityLabel="Tour settings"
+              >
+                <Text style={styles.cogText}>⚙️</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
         <View style={styles.headerRow}>
           <Text style={styles.progress}>
@@ -750,14 +768,9 @@ export function TourScreen({
         })}
 
         <Text style={styles.footer}>🎄 Merry Christmas · drink responsibly · mind the gap 🎅</Text>
-        {!preview && onSettings && role === "admin" && (
-          <Pressable onPress={onSettings} style={{ alignSelf: "center", padding: 8 }}>
-            <Text style={styles.linkText}>⚙️ Tour settings (stops, trains, people)</Text>
-          </Pressable>
-        )}
         {!preview && onBack && (
-          <Pressable onPress={onBack} style={{ alignSelf: "center", padding: 8 }}>
-            <Text style={styles.linkText}>‹ Back to My tours</Text>
+          <Pressable onPress={onBack} style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.backBtnText}>‹  My tours</Text>
           </Pressable>
         )}
         {!preview && (
@@ -1166,6 +1179,11 @@ const styles = StyleSheet.create({
   cog: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.redDark, alignItems: "center", justifyContent: "center" },
   cogOpen: { backgroundColor: C.green },
   cogText: { fontSize: 20 },
+  headerButtons: { flexDirection: "row", alignItems: "center", gap: 8 },
+  shareBtn: { width: undefined, paddingHorizontal: 14 },
+  shareText: { color: "#fff", fontWeight: "800", fontSize: 14 },
+  backBtn: { alignSelf: "center", backgroundColor: C.card, borderRadius: 22, paddingHorizontal: 22, paddingVertical: 11, marginTop: 8, borderWidth: 1.5, borderColor: C.line },
+  backBtnText: { color: C.ink, fontWeight: "800", fontSize: 15 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14 },
   progress: { color: "#fff", fontWeight: "700" },
   liveBadge: { flexDirection: "row", alignItems: "center", gap: 6 },
