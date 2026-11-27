@@ -7,7 +7,7 @@ const stop = (key: string, crs: string, pubName: string, extra: Partial<DraftSto
   walkFrom: 5, walkTo: 6, stay: 60, ...extra,
 });
 const draft = (stops: DraftStop[], trains: Draft["trains"]): Draft => ({
-  id: "x", name: "T", date: "2026-12-20", region: "south-east", startCrs: "AFK", endCrs: null, startTime: "11:00", finishBy: "23:00",
+  id: "x", name: "T", date: "2026-12-20", region: "south-east", startCrs: "AFK", endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5,
   stops, trains, isOwner: true,
 });
 

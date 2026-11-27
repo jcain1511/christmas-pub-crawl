@@ -50,7 +50,7 @@ const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function blank(): Draft {
-  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", stops: [], trains: {}, isOwner: true };
+  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5, stops: [], trains: {}, isOwner: true };
 }
 
 export function TourEditor({
@@ -290,6 +290,16 @@ export function TourEditor({
             disabled={locked}
             onMinus={() => update({ finishBy: toHHMM((toMin(draft.finishBy) + 1440 - 15) % 1440) })}
             onPlus={() => update({ finishBy: toHHMM((toMin(draft.finishBy) + 15) % 1440) })}
+          />
+        </Section>
+
+        <Section title="Station buffer" hint="Time on the platform before each train, so nobody misses it. Pub times allow for this.">
+          <Stepper
+            label="🚉 Be at the station"
+            value={draft.buffer === 0 ? "On time" : `${mins(draft.buffer)} early`}
+            disabled={locked}
+            onMinus={() => update({ buffer: Math.max(0, draft.buffer - 1) })}
+            onPlus={() => update({ buffer: Math.min(20, draft.buffer + 1) })}
           />
         </Section>
 

@@ -13,7 +13,6 @@ import { Button, ui } from "./ui";
  * time), shows the time in each pub, and lets you swap any train.
  */
 
-const BUFFER = 5; // minutes on the platform before a train
 
 const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -80,7 +79,7 @@ export function TrainsPage(props: {
             })),
             startTime: draft.startTime,
             finishBy: draft.finishBy,
-            buffer: BUFFER,
+            buffer: draft.buffer,
             chosen: draft.trains,
             options,
           })
@@ -128,7 +127,8 @@ export function TrainsPage(props: {
   return (
     <>
       <Text style={ui.hint}>
-        Trains for {prettyDate(draft.date)}, with {BUFFER} mins on the platform before each. Tap a train to change it.
+        Trains for {prettyDate(draft.date)}, with {mins(draft.buffer)} on the platform before each (change it on page 1). Tap a train to
+        change it.
       </Text>
       {beyond && (
         <View style={styles.warn}>
@@ -248,6 +248,7 @@ export function TrainsPage(props: {
           planned={swap}
           options={options[`${swap.leg.fromCrs}>${swap.leg.toCrs}`] ?? []}
           walkTo={swap.leg.fromPub ? (stopByPub.get(swap.leg.fromPub)?.walkTo ?? 0) : 0}
+          buffer={draft.buffer}
           arrivedAt={swap.leg.fromPub ? (timesFor(swap.leg.fromPub)?.arrive ?? null) : null}
           onClose={() => setSwap(null)}
           onPick={(t) => {
@@ -292,11 +293,12 @@ function SwapSheet(props: {
   planned: PlannedLeg;
   options: TrainOption[];
   walkTo: number;
+  buffer: number;
   arrivedAt: number | null;
   onPick: (t: TrainOption | null) => void;
   onClose: () => void;
 }) {
-  const { planned, options, walkTo, arrivedAt } = props;
+  const { planned, options, walkTo, buffer, arrivedAt } = props;
   const around = planned.train?.dep ?? planned.readyAt;
   const shown = options.filter((t) => t.dep >= around - 120 && t.dep <= around + 180);
   return (
@@ -317,7 +319,7 @@ function SwapSheet(props: {
         </Text>
         <ScrollView>
           {shown.map((t) => {
-            const pubTime = arrivedAt != null ? t.dep - BUFFER - walkTo - arrivedAt : null;
+            const pubTime = arrivedAt != null ? t.dep - buffer - walkTo - arrivedAt : null;
             const cant = t.dep < planned.readyAt && !planned.leg.fromPub ? true : pubTime != null && pubTime < 0;
             const current = planned.train && t.dep === planned.train.dep;
             return (
