@@ -1,5 +1,6 @@
 import { supabase } from "../supabase";
 import type { ChosenTrain } from "./legs";
+import type { TrainOption } from "./planner";
 import type { RegionId } from "./regionStations";
 
 /**
@@ -320,4 +321,23 @@ export async function saveDraft(d: Draft): Promise<Draft> {
 export async function deleteTour(id: string): Promise<void> {
   const { error } = await supabase.from("crawls").delete().eq("id", id);
   if (error) throw new Error("Couldn't delete the tour. Try again.");
+}
+
+/* ------------------------------------------------------------------ */
+/* Planned timetable                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Every train on a date from one station that stops at another. */
+export async function trainsBetween(from: string, to: string, date: string): Promise<TrainOption[]> {
+  const { data, error } = await supabase.rpc("trains_between", { p_from: from, p_to: to, p_date: date, p_after: 0, p_before: 1800 });
+  if (error) throw new Error("Couldn't load the trains. Check your signal and try again.");
+  type Row = { uid: string; dep_min: number; arr_min: number; minutes: number; dest: string | null; is_bus: boolean };
+  return ((data ?? []) as Row[]).map((r) => ({ uid: r.uid, dep: r.dep_min, arr: r.arr_min, minutes: r.minutes, dest: r.dest, isBus: r.is_bus }));
+}
+
+/** How far ahead the timetable goes. */
+export async function timetableStatus(): Promise<{ validTo: string | null; loadedAt: string | null }> {
+  const { data } = await supabase.rpc("timetable_status");
+  const row = (Array.isArray(data) ? data[0] : data) as { valid_to: string | null; loaded_at: string | null } | undefined;
+  return { validTo: row?.valid_to ?? null, loadedAt: row?.loaded_at ?? null };
 }

@@ -1,0 +1,163 @@
+import type { ChosenTrain, Leg } from "./legs";
+
+/**
+ * Picks trains for a tour from the planned timetable, and works out the
+ * time in each pub. Pure (no network) so it can be tested.
+ *
+ * Going forward from the start time: for each train journey, be at the
+ * station a few minutes early (the buffer), take the first train after
+ * that, unless the organiser chose a train themselves. The train home is
+ * the last one leaving by the finish time (or the first one after, if
+ * there's none). Time waiting for a train is spent in the pub.
+ */
+
+export interface TrainOption {
+  uid: string;
+  dep: number; // minutes from midnight
+  arr: number;
+  minutes: number;
+  dest: string | null;
+  isBus: boolean;
+}
+
+export interface PlanStop {
+  key: string;
+  pubName: string;
+  walkFrom: number; // station → pub
+  walkTo: number; // pub → station
+  stay: number; // how long they'd like
+}
+
+export interface PlannedLeg {
+  leg: Leg;
+  train: TrainOption | null; // null: no train found
+  chosen: boolean; // organiser picked it (rather than suggested)
+  readyAt: number; // earliest you could be on the platform
+  tooEarly: boolean; // chosen train leaves before you could get there
+  late: boolean; // train home leaves after the finish time
+}
+
+export interface PlannedStop {
+  key: string;
+  arrive: number | null; // at the pub
+  leave: number | null; // from the pub (null: last stop, till you head home)
+  pubTime: number | null;
+}
+
+export interface TourPlan {
+  legs: PlannedLeg[];
+  stops: PlannedStop[];
+  homeBy: number | null; // back at the start station
+}
+
+export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+export const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(((m % 60) + 60) % 60).padStart(2, "0")}`;
+
+export function planTour(args: {
+  legs: Leg[];
+  stops: PlanStop[];
+  startTime: string;
+  finishBy: string;
+  buffer: number;
+  chosen: Record<string, ChosenTrain>;
+  options: Record<string, TrainOption[] | undefined>; // by "FROM>TO"
+}): TourPlan {
+  const { legs, stops, buffer, chosen, options } = args;
+  const start = toMin(args.startTime);
+  let finish = toMin(args.finishBy);
+  if (finish <= start) finish += 1440; // finishing after midnight
+
+  const byPub = new Map(stops.map((s) => [s.pubName, s]));
+  const stopTimes = new Map<string, PlannedStop>(stops.map((s) => [s.key, { key: s.key, arrive: null, leave: null, pubTime: null }]));
+  const stopKeyFor = (pubName?: string) => (pubName ? stops.find((s) => s.pubName === pubName)?.key : undefined);
+
+  const planned: PlannedLeg[] = [];
+  let at = start; // where we are in time
+  let arriveAtPub: number | null = null; // when we got to the current pub
+  let currentPub: string | undefined; // name of the pub we're in
+
+  // The first pub can be at the start station (no train first).
+  const firstStop = stops[0];
+  if (firstStop && (legs[0]?.fromPub === firstStop.pubName || (legs.length === 0 && firstStop))) {
+    arriveAtPub = start + firstStop.walkFrom;
+    currentPub = firstStop.pubName;
+    at = arriveAtPub + firstStop.stay;
+  }
+
+  for (const leg of legs) {
+    const fromStop = leg.fromPub ? byPub.get(leg.fromPub) : undefined;
+    const toStop = leg.toPub ? byPub.get(leg.toPub) : undefined;
+
+    if (leg.kind === "walk") {
+      const walk = Math.max(2, Math.round(((fromStop?.walkTo ?? 5) + (toStop?.walkFrom ?? 5)) / 2));
+      const leave = at;
+      closeStop(stopKeyFor(currentPub), arriveAtPub, leave);
+      arriveAtPub = leave + walk;
+      currentPub = toStop?.pubName;
+      at = arriveAtPub + (toStop?.stay ?? 60);
+      planned.push({ leg, train: null, chosen: false, readyAt: leave, tooEarly: false, late: false });
+      continue;
+    }
+
+    const readyAt = at + (fromStop ? fromStop.walkTo : 0) + buffer;
+    const list = (options[leg.key.replace(/^home:/, "").replace(/#\d+$/, "")] ?? []).filter((t) => !Number.isNaN(t.dep));
+    const pick = chosen[leg.key];
+    let train: TrainOption | null = null;
+    let isChosen = false;
+    if (pick) {
+      train = list.find((t) => hhmm(t.dep) === pick.dep) ?? { uid: "", dep: toMin(pick.dep), arr: toMin(pick.arr), minutes: 0, dest: null, isBus: false };
+      if (train.dep < readyAt - 600) train = { ...train, dep: train.dep + 1440, arr: train.arr + 1440 }; // after midnight
+      isChosen = true;
+    } else if (leg.home) {
+      const byFinish = list.filter((t) => t.dep >= readyAt && t.dep <= finish);
+      train = byFinish[byFinish.length - 1] ?? list.find((t) => t.dep >= readyAt) ?? null;
+    } else {
+      train = list.find((t) => t.dep >= readyAt) ?? null;
+    }
+
+    const leaveStation = train ? train.dep : readyAt;
+    const leavePub = leaveStation - buffer - (fromStop ? fromStop.walkTo : 0);
+    if (fromStop) closeStop(fromStop.key, arriveAtPub, leavePub);
+    planned.push({
+      leg,
+      train,
+      chosen: isChosen,
+      readyAt,
+      tooEarly: !!train && train.dep < readyAt,
+      late: leg.home && !!train && train.dep > finish,
+    });
+
+    if (!train) {
+      // Can't go on without a train: leave the rest unplanned.
+      return { legs: [...planned, ...legs.slice(planned.length).map((l) => blankLeg(l))], stops: [...stopTimes.values()], homeBy: null };
+    }
+    if (leg.home) {
+      return { legs: planned, stops: [...stopTimes.values()], homeBy: train.arr };
+    }
+    arriveAtPub = train.arr + (toStop?.walkFrom ?? 0);
+    currentPub = toStop?.pubName;
+    at = arriveAtPub + (toStop?.stay ?? 60);
+  }
+
+  // No train home (the tour ends where it started): the last pub runs to the finish.
+  const last = stopKeyFor(currentPub);
+  if (last) {
+    const s = stopTimes.get(last)!;
+    s.arrive = arriveAtPub;
+    s.leave = null;
+    s.pubTime = arriveAtPub != null ? Math.max(0, finish - arriveAtPub) : null;
+  }
+  return { legs: planned, stops: [...stopTimes.values()], homeBy: null };
+
+  function closeStop(key: string | undefined, arrive: number | null, leave: number) {
+    if (!key) return;
+    const s = stopTimes.get(key)!;
+    s.arrive = arrive;
+    s.leave = leave;
+    s.pubTime = arrive != null ? leave - arrive : null;
+  }
+}
+
+function blankLeg(leg: Leg): PlannedLeg {
+  return { leg, train: null, chosen: false, readyAt: 0, tooEarly: false, late: false };
+}

@@ -18,7 +18,8 @@ import { duration, mins } from "../../engine/schedule";
 import { PubPicker } from "../PubPicker";
 import { C } from "../theme";
 import { deleteTour, loadDraft, newKey, saveDraft, tourOrganisers, tourPeople, type Draft, type DraftStop, type Organiser } from "./builderApi";
-import { keepValidTrains, tourLegs, type Leg } from "./legs";
+import { keepValidTrains, tourLegs } from "./legs";
+import { TrainsPage } from "./TrainsPage";
 import { REGIONS, REGION_STATIONS, findStation, type RegionStation } from "./regionStations";
 import { Button, Header, Section, Stepper, ui } from "./ui";
 
@@ -307,7 +308,7 @@ export function TourEditor({
           </>
         )}
 
-        {page === "trains" && <TrainsPage legs={legs} draft={draft} />}
+        {page === "trains" && <TrainsPage legs={legs} draft={draft} locked={locked} onTrains={(trains) => update({ trains })} />}
 
         {page === "share" && (
           <SharePage draft={draft} people={people} organisers={organisers} />
@@ -387,56 +388,6 @@ export function TourEditor({
 }
 
 /* ------------------------------------------------------------------ */
-
-function TrainsPage({ legs, draft }: { legs: Leg[]; draft: Draft }) {
-  if (!draft.startCrs || draft.stops.length === 0) {
-    return <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>Add your start and some pubs first (page 1), then the journeys show here.</Text>;
-  }
-  const trains = legs.filter((l) => l.kind === "train").length;
-  return (
-    <>
-      <Text style={ui.hint}>
-        {trains} {trains === 1 ? "train" : "trains"} on {prettyDate(draft.date)}, including the trip home. If you change the order of
-        the stops later, any journey that changes will need its train choosing again.
-      </Text>
-      {legs.map((l) => {
-        const t = draft.trains[l.key];
-        return (
-          <View key={l.key} style={[ui.card, l.home && styles.homeCard]}>
-            {l.kind === "walk" ? (
-              <Text style={styles.value}>
-                🚶 Walk: {l.fromPub} → {l.toPub}
-              </Text>
-            ) : (
-              <>
-                <Text style={styles.value}>
-                  {l.home ? "🏠 Home: " : "🚆 "}
-                  {l.fromName} → {l.toName}
-                </Text>
-                <Text style={[ui.muted, { marginTop: 2 }]}>
-                  {l.home
-                    ? `After ${l.fromPub ?? "the last pub"}, around your finish time (${draft.finishBy})`
-                    : l.fromPub
-                      ? `After ${l.fromPub}`
-                      : `From the start, from ${draft.startTime}`}
-                </Text>
-                <Text style={[styles.trainStatus, t && styles.trainChosen]}>
-                  {t ? `Train ${t.dep} → ${t.arr}` : "Train: to be chosen"}
-                </Text>
-              </>
-            )}
-          </View>
-        );
-      })}
-      <View style={[ui.card, styles.soon]}>
-        <Text style={styles.value}>🚆 Timetable coming next</Text>
-        <Text style={[ui.hint, { marginTop: 4 }]}>
-          Once the timetable data is connected, the best train for each journey will be picked for the day, and you can swap any of them.
-        </Text>
-      </View>
-    </>
-  );
-}
 
 function SharePage({
   draft,
@@ -631,7 +582,7 @@ function CalendarSheet(props: { value: string; min: string; onPick: (d: string) 
 
 const styles = StyleSheet.create({
   banner: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
-  tabs: { flexDirection: "row", backgroundColor: C.redDark, paddingHorizontal: 10, paddingBottom: 8, gap: 6 },
+  tabs: { flexDirection: "row", backgroundColor: C.redDark, paddingHorizontal: 10, paddingVertical: 8, gap: 6 },
   tab: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center" },
   tabOn: { backgroundColor: C.bg },
   tabText: { color: "#F6D7D7", fontWeight: "800" },
