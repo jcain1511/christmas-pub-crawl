@@ -14,6 +14,8 @@ export interface CrawlRow {
   tight_stay_min: number;
   status: string;
   is_test?: boolean;
+  /** Set for tours made in the builder (others were set up by hand). */
+  region?: string | null;
 }
 
 export interface NodeRow {

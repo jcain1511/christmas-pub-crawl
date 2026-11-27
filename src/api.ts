@@ -127,7 +127,7 @@ export async function loadTour(crawlId: string): Promise<{ data: TourData; fromC
     const [crawl, nodes, conns, stations] = await withTimeout(Promise.all([
       supabase
         .from("crawls")
-        .select("id,name,crawl_date,share_code,station_buffer_min,tight_stay_min,status,is_test")
+        .select("id,name,crawl_date,share_code,station_buffer_min,tight_stay_min,status,is_test,region")
         .eq("id", crawlId)
         .single(),
       supabase

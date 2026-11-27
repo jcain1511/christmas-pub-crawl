@@ -475,8 +475,9 @@ function MyTours(props: {
   // Tours you organise open in the builder; ones you've joined open the tour itself.
   // (Only tours you've joined as a member open the tour itself.)
   // On the day itself, everyone (organisers too) goes straight to the tour view.
+  // Tours not made in the builder (no area, like 12 December) always open as the tour.
   const open = (t: TourSummary) =>
-    t.role === "member" || t.crawl_date === today() ? props.onOpenTour(t) : props.onOpen(t.id);
+    t.role === "member" || t.crawl_date === today() || !t.region ? props.onOpenTour(t) : props.onOpen(t.id);
 
   const leave = (t: TourSummary) =>
     Alert.alert(
@@ -624,7 +625,7 @@ function MyTours(props: {
                 </Pressable>
               )}
             </View>
-            <Text style={styles.editHint}>{t.role === "member" ? "Tap to open ›" : "Tap to edit ›"}</Text>
+            <Text style={styles.editHint}>{t.role === "member" || !t.region ? "Tap to open ›" : "Tap to edit ›"}</Text>
           </Pressable>
         ))}
 

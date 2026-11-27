@@ -560,7 +560,9 @@ export function TourScreen({
               <Pressable
                 // Organisers with an account: the tour's settings in the builder.
                 // (Tours set up by code only keep the quick settings panel.)
-                onPress={() => (onSettings ? onSettings() : setSettingsOpen((v) => !v))}
+                // Only builder-made tours open in the builder: hand-made ones (like
+                // 12 December) have extras it doesn't know about, so they keep the panel.
+                onPress={() => (onSettings && data.crawl.region ? onSettings() : setSettingsOpen((v) => !v))}
                 hitSlop={12}
                 style={[styles.cog, settingsOpen && styles.cogOpen]}
                 accessibilityLabel="Tour settings"

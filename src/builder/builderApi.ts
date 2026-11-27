@@ -156,6 +156,8 @@ export interface Draft {
   /** Trains picked per journey (see legs.ts). */
   trains: Record<string, ChosenTrain>;
   isOwner: boolean;
+  /** Made in the builder. Tours set up by hand can't be saved from here. */
+  builderMade?: boolean;
   /** Every journey has a train saved, so the tour-day view works. */
   ready?: boolean;
   shareCode?: string;
@@ -257,6 +259,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     name: c.name,
     date: c.crawl_date,
     region: (c.region as RegionId) ?? "south-east",
+    builderMade: !!c.region,
     startCrs: origin?.station_crs ?? null,
     endCrs: c.finish_crs?.trim() || null,
     startTime: (origin?.available_from ?? "11:00").slice(0, 5),
@@ -301,6 +304,9 @@ export async function saveDraft(d: Draft): Promise<Draft> {
   if (!account) throw new Error("Please sign in again to save.");
   if (!d.name.trim()) throw new Error("Give the tour a name.");
   if (!d.startCrs) throw new Error("Choose where the tour starts.");
+  // Saving rewrites every stop and train, which would lose a hand-made tour's
+  // extras (pick-up stations, original trains). Those are changed on the day instead.
+  if (d.id && d.builderMade === false) throw new Error("This tour was set up outside the builder, so change it from the tour itself (⚙️).");
 
   let id = d.id;
   const fields: Record<string, unknown> = {
