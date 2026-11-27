@@ -26,6 +26,8 @@ describe("tourRows", () => {
     expect(connections[0]).toMatchObject({ from_crs: "AFK", to_crs: "TBW", walk_to_station: 0, walk_from_station: 5 });
     expect(connections[1]).toMatchObject({ walk_to_station: 6, walk_from_station: 5, scheduled_dep: "13:40" });
     expect(connections[3]).toMatchObject({ from_crs: "RYE", to_crs: "AFK", walk_from_station: 0, is_last_train_home: true });
+    // The database refuses an empty "last train home", so every row must say.
+    expect(connections.every((c) => typeof c.is_last_train_home === "boolean")).toBe(true);
   });
 
   it("writes no journeys until every train is chosen", () => {

@@ -42,7 +42,8 @@ export function tourRows(d: Draft, stops: DraftStop[], startName: string, endNam
       // Same station: walk (from the start station, or pub to pub).
       const minutes = from ? walkBetween(from, to) : to.walkFrom;
       if (from) li++; // pub-to-pub walks are legs too
-      connections.push({ position: i, kind: "walk", walk_minutes: minutes });
+      // Every row needs the same fields: in a batch, a missing one is saved as empty.
+      connections.push({ position: i, kind: "walk", walk_minutes: minutes, is_last_train_home: false });
       continue;
     }
     const leg = legs[li++];
