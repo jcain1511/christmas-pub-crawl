@@ -2,6 +2,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
 import { getJoined, leaveTour, type Joined } from "./src/api";
 import { clearAllAlerts } from "./src/notifications";
+import { BuilderApp } from "./src/builder/BuilderApp";
 import { CodeScreen } from "./src/CodeScreen";
 import { LoadingScreen } from "./src/LoadingScreen";
 import { TourScreen } from "./src/TourScreen";
@@ -15,6 +16,8 @@ import { TourScreen } from "./src/TourScreen";
  */
 export default function App() {
   const [joined, setJoined] = useState<Joined | null | undefined>(undefined);
+  // The tour builder preview, opened with a hidden code on the code screen.
+  const [builder, setBuilder] = useState(false);
 
   useEffect(() => {
     getJoined().then((j) => {
@@ -37,11 +40,23 @@ export default function App() {
     );
   }
 
+  if (!joined && builder) {
+    return (
+      <BuilderApp
+        onExit={() => setBuilder(false)}
+        onJoined={(j) => {
+          setBuilder(false);
+          setJoined(j);
+        }}
+      />
+    );
+  }
+
   if (!joined) {
     return (
       <>
         <StatusBar style="light" />
-        <CodeScreen onJoined={setJoined} />
+        <CodeScreen onJoined={setJoined} onBuilder={() => setBuilder(true)} />
       </>
     );
   }

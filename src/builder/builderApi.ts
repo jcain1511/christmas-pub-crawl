@@ -1,0 +1,236 @@
+import { supabase } from "../supabase";
+import type { RegionId } from "./regionStations";
+
+/**
+ * The tour builder's side of the database. Building and "My tours" need a
+ * proper account (email sign-in); joining a tour with a code still doesn't.
+ */
+
+export interface Account {
+  id: string;
+  email: string;
+}
+
+/** The signed-in account, or null if there isn't one (or it's only a code sign-in). */
+export async function getAccount(): Promise<Account | null> {
+  const { data } = await supabase.auth.getSession();
+  const u = data.session?.user;
+  if (!u || u.is_anonymous || !u.email) return null;
+  return { id: u.id, email: u.email };
+}
+
+/** Step 1 of signing in: email a 6-digit code. Creates the account if it's new. */
+export async function sendSignInCode(email: string): Promise<void> {
+  const clean = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) throw new Error("Please enter a valid email address.");
+  const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
+  if (error) {
+    if (/rate|seconds|too many/i.test(error.message)) throw new Error("Please wait a minute before asking for another code.");
+    throw new Error("Couldn't send the code. Check your signal and try again.");
+  }
+}
+
+/** Step 2: the code from the email. */
+export async function verifySignInCode(email: string, code: string): Promise<Account> {
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: email.trim().toLowerCase(),
+    token: code.replace(/\s+/g, ""),
+    type: "email",
+  });
+  if (error || !data.user?.email) throw new Error("That code didn't work. Check it, or ask for a new one.");
+  return { id: data.user.id, email: data.user.email };
+}
+
+export async function signOutAccount(): Promise<void> {
+  await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+}
+
+export interface TourSummary {
+  id: string;
+  name: string;
+  crawl_date: string;
+  region: string | null;
+  status: string;
+  share_code: string;
+  admin_code: string;
+  stops: number;
+}
+
+export async function myTours(): Promise<TourSummary[]> {
+  const { data, error } = await supabase.rpc("my_tours");
+  if (error) throw new Error("Couldn't load your tours. Check your signal and try again.");
+  return (data ?? []) as TourSummary[];
+}
+
+/* ------------------------------------------------------------------ */
+/* A tour being built                                                  */
+/* ------------------------------------------------------------------ */
+
+export interface DraftStop {
+  key: string; // local id for lists
+  venueId: string | null;
+  crs: string;
+  stationName: string;
+  pubName: string;
+  street: string | null;
+  lat: number | null;
+  lng: number | null;
+  osmId: string | null;
+  walkFrom: number; // minutes, station → pub
+  walkTo: number; // minutes, pub → station
+  stay: number; // minutes in the pub
+}
+
+export interface Draft {
+  id: string | null;
+  name: string;
+  date: string; // YYYY-MM-DD
+  region: RegionId;
+  startCrs: string | null;
+  startTime: string; // HH:MM
+  finishBy: string; // HH:MM
+  stops: DraftStop[];
+  shareCode?: string;
+  adminCode?: string;
+}
+
+export const newKey = () => Math.random().toString(36).slice(2, 10);
+
+export async function loadDraft(id: string): Promise<Draft> {
+  const [crawl, nodes, codes] = await Promise.all([
+    supabase.from("crawls").select("id,name,crawl_date,region,finish_by,share_code").eq("id", id).single(),
+    supabase
+      .from("crawl_nodes")
+      .select("position,type,label,station_crs,available_from,default_stay_min,walk_from_min,walk_to_min,venue_id,venue:venues(name,address,lat,lng,osm_id)")
+      .eq("crawl_id", id)
+      .order("position"),
+    supabase.rpc("crawl_admin_code", { p_crawl: id }),
+  ]);
+  if (crawl.error || nodes.error) throw new Error("Couldn't open that tour. Check your signal and try again.");
+  const c = crawl.data as { id: string; name: string; crawl_date: string; region: string | null; finish_by: string | null; share_code: string };
+  type N = {
+    type: string;
+    label: string;
+    station_crs: string | null;
+    available_from: string | null;
+    default_stay_min: number | null;
+    walk_from_min: number | null;
+    walk_to_min: number | null;
+    venue_id: string | null;
+    venue: { name: string; address: string | null; lat: number | null; lng: number | null; osm_id: string | null } | null;
+  };
+  const rows = (nodes.data ?? []) as unknown as N[];
+  const origin = rows.find((n) => n.type === "origin");
+  const { data: st } = await supabase.from("stations").select("crs,name");
+  const stationName = (crs: string | null) => (st ?? []).find((s: { crs: string }) => s.crs === crs)?.name ?? crs ?? "";
+  return {
+    id: c.id,
+    name: c.name,
+    date: c.crawl_date,
+    region: (c.region as RegionId) ?? "south-east",
+    startCrs: origin?.station_crs ?? null,
+    startTime: (origin?.available_from ?? "11:00").slice(0, 5),
+    finishBy: (c.finish_by ?? "23:00").slice(0, 5),
+    shareCode: c.share_code,
+    adminCode: (codes.data as string | null) ?? undefined,
+    stops: rows
+      .filter((n) => n.type === "pub")
+      .map((n) => ({
+        key: newKey(),
+        venueId: n.venue_id,
+        crs: n.station_crs ?? "",
+        stationName: stationName(n.station_crs),
+        pubName: n.venue?.name ?? n.label,
+        street: n.venue?.address ?? null,
+        lat: n.venue?.lat ?? null,
+        lng: n.venue?.lng ?? null,
+        osmId: n.venue?.osm_id ?? null,
+        walkFrom: n.walk_from_min ?? 5,
+        walkTo: n.walk_to_min ?? 5,
+        stay: n.default_stay_min ?? 60,
+      })),
+  };
+}
+
+/** Save the whole tour (new or changed). Returns it with its id and codes. */
+export async function saveDraft(d: Draft): Promise<Draft> {
+  const account = await getAccount();
+  if (!account) throw new Error("Please sign in again to save.");
+  if (!d.name.trim()) throw new Error("Give the tour a name.");
+  if (!d.startCrs) throw new Error("Choose where the tour starts.");
+
+  let id = d.id;
+  const fields = { name: d.name.trim(), crawl_date: d.date, region: d.region, finish_by: d.finishBy };
+  if (id) {
+    const { error } = await supabase.from("crawls").update(fields).eq("id", id).select("id");
+    if (error) throw new Error("Couldn't save the tour. Check your signal and try again.");
+  } else {
+    const { data, error } = await supabase
+      .from("crawls")
+      .insert({ ...fields, owner_id: account.id })
+      .select("id")
+      .single();
+    if (error || !data) throw new Error("Couldn't create the tour. Check your signal and try again.");
+    id = (data as { id: string }).id;
+  }
+
+  // Pubs not saved before get a venue row first.
+  const stops: DraftStop[] = [];
+  for (const s of d.stops) {
+    if (s.venueId) {
+      stops.push(s);
+      continue;
+    }
+    const { data, error } = await supabase
+      .from("venues")
+      .insert({
+        name: s.pubName,
+        address: s.street,
+        lat: s.lat,
+        lng: s.lng,
+        osm_id: s.osmId,
+        nearest_crs: s.crs,
+        source: s.osmId ? "osm" : "manual",
+        created_by: account.id,
+      })
+      .select("id")
+      .single();
+    if (error || !data) throw new Error("Couldn't save one of the pubs. Try again.");
+    stops.push({ ...s, venueId: (data as { id: string }).id });
+  }
+
+  // The stops: simplest to replace them all.
+  const del = await supabase.from("crawl_nodes").delete().eq("crawl_id", id);
+  if (del.error) throw new Error("Couldn't save the stops. Try again.");
+  const { data: st } = await supabase.from("stations").select("crs,name").eq("crs", d.startCrs).single();
+  const rows = [
+    {
+      crawl_id: id,
+      position: 0,
+      type: "origin",
+      label: (st as { name: string } | null)?.name ?? d.startCrs,
+      station_crs: d.startCrs,
+      available_from: d.startTime,
+    },
+    ...stops.map((s, i) => ({
+      crawl_id: id,
+      position: i + 1,
+      type: "pub",
+      label: s.pubName,
+      venue_id: s.venueId,
+      station_crs: s.crs,
+      default_stay_min: s.stay,
+      walk_from_min: s.walkFrom,
+      walk_to_min: s.walkTo,
+    })),
+  ];
+  const ins = await supabase.from("crawl_nodes").insert(rows);
+  if (ins.error) throw new Error("Couldn't save the stops. Try again.");
+
+  return loadDraft(id!);
+}
+
+export async function deleteTour(id: string): Promise<void> {
+  const { error } = await supabase.from("crawls").delete().eq("id", id);
+  if (error) throw new Error("Couldn't delete the tour. Try again.");
+}

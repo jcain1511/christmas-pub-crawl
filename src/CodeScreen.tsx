@@ -12,14 +12,22 @@ import {
 import { joinWithCode, type Joined } from "./api";
 import { C } from "./theme";
 
+/** Opens the tour builder preview instead of joining a tour. */
+const BUILDER_CODE = "JODIE-TEST";
+
 /** First screen: nothing about any tour is shown until a valid code is entered. */
-export function CodeScreen({ onJoined }: { onJoined: (j: Joined) => void }) {
+export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => void; onBuilder?: () => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
     if (busy) return;
+    if (onBuilder && code.trim().toUpperCase() === BUILDER_CODE) {
+      setCode("");
+      onBuilder();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {

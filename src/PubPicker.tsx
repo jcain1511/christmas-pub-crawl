@@ -103,10 +103,10 @@ export async function pubsNear(station: Pos): Promise<PubOption[]> {
     .sort((a, b) => a.metres - b.metres);
 }
 
-type Picked = { name: string; street: string | null; lat: number | null; lng: number | null; osmId: string | null; walk: number; metres: number | null };
+export type Picked = { name: string; street: string | null; lat: number | null; lng: number | null; osmId: string | null; walk: number; metres: number | null };
 
 export function PubPicker(props: {
-  nodeId: string;
+  nodeId: string | null;
   currentName: string;
   town: string | undefined;
   stationCrs: string;
@@ -117,12 +117,16 @@ export function PubPicker(props: {
   currentWalkTo: number;
   onClose: () => void;
   onChanged: () => void;
+  /** Tour builder: hand the choice back instead of saving it to a tour. */
+  onPick?: (p: Picked & { walkFrom: number; walkTo: number }) => void;
+  /** Tour builder: the station's position, if already known. */
+  stationPos?: Pos;
 }) {
-  const { nodeId, currentName, town, stationCrs, stationName, inboundConnId, outboundConnId, currentWalkFrom, currentWalkTo, onClose, onChanged } =
+  const { nodeId, currentName, town, stationCrs, stationName, inboundConnId, outboundConnId, currentWalkFrom, currentWalkTo, onClose, onChanged, onPick, stationPos } =
     props;
   const map = useRef<MapView>(null);
   const markers = useRef<Record<string, { showCallout: () => void; hideCallout: () => void } | null>>({});
-  const [station, setStation] = useState<Pos | null>(STATION_POS[stationCrs] ?? null);
+  const [station, setStation] = useState<Pos | null>(stationPos ?? STATION_POS[stationCrs] ?? null);
   const [pubs, setPubs] = useState<PubOption[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
@@ -135,14 +139,14 @@ export function PubPicker(props: {
     setError(null);
     setPubs(null);
     try {
-      const st = await stationPosition(stationCrs, stationName);
+      const st = stationPos ?? (await stationPosition(stationCrs, stationName));
       setStation(st);
       setPubs(await pubsNear(st));
     } catch (e) {
       console.warn("Pub search failed", e);
       setError("The map search isn't answering right now.");
     }
-  }, [stationCrs, stationName]);
+  }, [stationCrs, stationName, stationPos]);
   useEffect(() => {
     load();
   }, [load]);
@@ -169,6 +173,12 @@ export function PubPicker(props: {
 
   const save = async () => {
     if (!picked) return;
+    if (onPick) {
+      onPick({ ...picked, walkFrom, walkTo });
+      onClose();
+      return;
+    }
+    if (!nodeId) return;
     setSaving(true);
     try {
       await choosePub({
@@ -269,8 +279,8 @@ export function PubPicker(props: {
               {picked.osmId ? "Walks are estimated from the map. Adjust if you know better." : "Set the walk times."} Everyone's
               timetable uses these.
             </Text>
-            <Stepper label={`From ${stationName} station`} value={walkFrom} onChange={setWalkFrom} disabled={!inboundConnId} />
-            <Stepper label={`Back to ${stationName} station`} value={walkTo} onChange={setWalkTo} disabled={!outboundConnId} />
+            <Stepper label={`From ${stationName} station`} value={walkFrom} onChange={setWalkFrom} disabled={!onPick && !inboundConnId} />
+            <Stepper label={`Back to ${stationName} station`} value={walkTo} onChange={setWalkTo} disabled={!onPick && !outboundConnId} />
             <View style={styles.actions}>
               <Pressable
                 style={[styles.btn, styles.btnGhost]}
@@ -283,7 +293,7 @@ export function PubPicker(props: {
                 <Text style={styles.btnGhostText}>Back to list</Text>
               </Pressable>
               <Pressable style={[styles.btn, styles.btnMain]} onPress={save} disabled={saving}>
-                {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnMainText}>Choose for everyone</Text>}
+                {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnMainText}>{onPick ? "Add this pub" : "Choose for everyone"}</Text>}
               </Pressable>
             </View>
           </ScrollView>
