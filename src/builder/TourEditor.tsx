@@ -52,7 +52,7 @@ const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function blank(): Draft {
-  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5, stops: [], trains: {}, isOwner: true };
+  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5, pickups: [], stops: [], trains: {}, isOwner: true };
 }
 
 export function TourEditor({
@@ -113,7 +113,8 @@ export function TourEditor({
       endSt ? { crs: endSt.crs, stationName: endSt.name } : null
     );
     const { kept, dropped } = keepValidTrains(draft!.trains, legs);
-    const apply = () => update({ stops, startCrs, endCrs, trains: kept });
+    // A new start station means different stations along the way.
+    const apply = () => update({ stops, startCrs, endCrs, trains: kept, pickups: startCrs === draft!.startCrs ? draft!.pickups : [] });
     if (!dropped) return apply();
     Alert.alert(
       "This changes the train journeys",
@@ -410,6 +411,7 @@ export function TourEditor({
             dirty={dirty}
             doneStops={new Set(draft.stops.filter((x) => x.doneAt).map((x) => x.pubName))}
             onTrains={(trains) => update({ trains })}
+            onPickups={(pickups) => update({ pickups })}
             onOpenTour={draft.id ? () => onOpenTour(draft.id!) : undefined}
           />
         )}

@@ -44,7 +44,7 @@ export function tourRows(d: Draft, stops: DraftStop[], startName: string, endNam
       const minutes = from ? walkBetween(from, to) : to.walkFrom;
       if (from) li++; // pub-to-pub walks are legs too
       // Every row needs the same fields: in a batch, a missing one is saved as empty.
-      connections.push({ position: i, kind: "walk", walk_minutes: minutes, is_last_train_home: false });
+      connections.push({ position: i, kind: "walk", walk_minutes: minutes, is_last_train_home: false, also_board_at: [] });
       continue;
     }
     const leg = legs[li++];
@@ -59,6 +59,8 @@ export function tourRows(d: Draft, stops: DraftStop[], startName: string, endNam
       walk_to_station: from ? from.walkTo : 0,
       walk_from_station: to ? to.walkFrom : 0,
       is_last_train_home: leg.home,
+      // People joining the first train along the way.
+      also_board_at: from ? [] : (d.pickups ?? []),
     });
   }
   return { nodes, connections };
@@ -116,7 +118,7 @@ export function previewTourData(d: Draft, stationName: (crs: string) => string):
       scheduled_arr: (c.scheduled_arr as string) ?? null,
       service_id: null,
       is_last_train_home: !!c.is_last_train_home,
-      also_board_at: [],
+      also_board_at: (c.also_board_at as ConnectionRow["also_board_at"]) ?? [],
     })),
     stations: [...crs].map((x) => ({ crs: x, name: stationName(x) })),
     live: [],

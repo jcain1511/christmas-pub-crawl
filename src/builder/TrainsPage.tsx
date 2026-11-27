@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { duration, mins } from "../../engine/schedule";
 import { C } from "../theme";
-import { timetableStatus, trainsBetween, type Draft, type DraftStop } from "./builderApi";
+import { timetableStatus, trainsBetween, trainStops, type Draft, type DraftStop, type Pickup } from "./builderApi";
+import { findStation } from "./regionStations";
 import type { ChosenTrain, Leg } from "./legs";
 import { TRAIN_WINDOW_DAYS, hhmm, planTour, trainsOpenOn, type PlannedLeg, type TrainOption } from "./planner";
 import { Button, ui } from "./ui";
@@ -36,6 +37,7 @@ export function TrainsPage(props: {
   /** Pubs ticked off on the day: the trains to them have been and gone. */
   doneStops?: Set<string>;
   onTrains: (trains: Record<string, ChosenTrain>) => void;
+  onPickups: (pickups: Pickup[]) => void;
   onOpenTour?: () => void;
 }) {
   const { legs, draft, locked, onTrains } = props;
@@ -122,6 +124,8 @@ export function TrainsPage(props: {
   }
 
   const beyond = validTo && draft.date > validTo;
+  // The first train, from the start (where people can join along the way).
+  const first = plan?.legs[0] && !plan.legs[0].leg.fromPub && !plan.legs[0].leg.home && plan.legs[0].train ? plan.legs[0] : null;
   const unsaved = plan?.legs.some((p) => p.train && !p.chosen);
   const keepAll = () => {
     const next: Record<string, ChosenTrain> = { ...draft.trains };
@@ -209,6 +213,17 @@ export function TrainsPage(props: {
                           {isFinish && <Text style={[styles.badge, styles.badgeHome]}>{p.leg.toCrs === draft.startCrs ? "Home" : "Last train"}</Text>}
                         </View>
                         {p.tooEarly && <Text style={ui.error}>Leaves before you could get there. Pick a later one.</Text>}
+                        {first === p && (
+                          <Pickups
+                            from={p.leg.fromCrs}
+                            to={p.leg.toCrs}
+                            date={draft.date}
+                            dep={p.train!.dep}
+                            chosen={draft.pickups}
+                            locked={locked}
+                            onChange={props.onPickups}
+                          />
+                        )}
                         {p.late && <Text style={styles.warnText}>None by {draft.finishBy}, so this is the first after.</Text>}
                       </Pressable>
                     </Step>
@@ -333,6 +348,62 @@ function Walk(props: { text: string; url?: string }) {
         <Text style={styles.walkText}>🚶 {props.text}</Text>
         {props.url && <Text style={styles.walkLink}>Directions ›</Text>}
       </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Pick-ups along the way: the stations the first train stops at before the
+ * first pub. Tick where people join; their times follow the train chosen.
+ */
+function Pickups(props: {
+  from: string;
+  to: string;
+  date: string;
+  dep: number;
+  chosen: Pickup[];
+  locked: boolean;
+  onChange: (p: Pickup[]) => void;
+}) {
+  const { from, to, date, dep, chosen, locked, onChange } = props;
+  const [along, setAlong] = useState<{ crs: string; dep: number }[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    trainStops(from, to, date, dep).then((s) => live && setAlong(s));
+    return () => {
+      live = false;
+    };
+  }, [from, to, date, dep]);
+
+  // A different train: keep the same pick-up stations, with this train's times.
+  useEffect(() => {
+    if (!along || chosen.length === 0) return;
+    const next = chosen
+      .map((p) => along.find((a) => a.crs === p.crs))
+      .filter((a): a is { crs: string; dep: number } => !!a)
+      .map((a) => ({ crs: a.crs, name: findStation(a.crs)?.name ?? a.crs, dep: hhmm(a.dep) }));
+    if (JSON.stringify(next) !== JSON.stringify(chosen)) onChange(next);
+  }, [along]);
+
+  if (!along || along.length === 0) return null;
+  const isOn = (crs: string) => chosen.some((p) => p.crs === crs);
+  const toggle = (a: { crs: string; dep: number }) => {
+    const next = isOn(a.crs)
+      ? chosen.filter((p) => p.crs !== a.crs)
+      : along.filter((x) => x.crs === a.crs || isOn(x.crs)).map((x) => ({ crs: x.crs, name: findStation(x.crs)?.name ?? x.crs, dep: hhmm(x.dep) }));
+    onChange(next);
+  };
+  return (
+    <View style={styles.pickups}>
+      <Text style={styles.pickupsTitle}>Pick-ups along the way</Text>
+      <Text style={styles.pickupsHint}>Tick anywhere people are joining this train.</Text>
+      {along.map((a) => (
+        <Pressable key={a.crs} disabled={locked} onPress={() => toggle(a)} style={styles.pickupRow} hitSlop={4}>
+          <View style={[styles.box, isOn(a.crs) && styles.boxOn]}>{isOn(a.crs) && <Text style={styles.boxTick}>✓</Text>}</View>
+          <Text style={[styles.pickupName, isOn(a.crs) && { color: C.ink, fontWeight: "800" }]}>{findStation(a.crs)?.name ?? a.crs}</Text>
+          <Text style={styles.pickupTime}>{hhmm(a.dep)}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -477,4 +548,13 @@ const styles = StyleSheet.create({
   pubTime: { color: C.green, fontWeight: "800", ...tabular },
   pubTimeNext: { color: C.muted, fontWeight: "700", fontSize: 12, ...tabular },
   doneTag: { color: C.green, fontWeight: "800" },
+  pickups: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line, gap: 4 },
+  pickupsTitle: { color: C.ink, fontWeight: "800", fontSize: 13 },
+  pickupsHint: { color: C.muted, fontSize: 12, marginBottom: 2 },
+  pickupRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 3 },
+  pickupName: { flex: 1, color: C.muted, fontWeight: "600" },
+  pickupTime: { color: C.ink, fontWeight: "800", ...tabular },
+  box: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
+  boxOn: { backgroundColor: C.green, borderColor: C.green },
+  boxTick: { color: "#fff", fontWeight: "900", fontSize: 11, lineHeight: 13 },
 });

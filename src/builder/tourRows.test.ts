@@ -7,7 +7,7 @@ const stop = (key: string, crs: string, pubName: string, extra: Partial<DraftSto
   walkFrom: 5, walkTo: 6, stay: 60, ...extra,
 });
 const draft = (stops: DraftStop[], trains: Draft["trains"]): Draft => ({
-  id: "x", name: "T", date: "2026-12-20", region: "south-east", startCrs: "AFK", endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5,
+  id: "x", name: "T", date: "2026-12-20", region: "south-east", startCrs: "AFK", endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5, pickups: [],
   stops, trains, isOwner: true,
 });
 
@@ -69,5 +69,18 @@ describe("previewTourData", () => {
     const { previewTourData } = await import("./tourRows");
     const s = [stop("a", "TBW", "Opera House")];
     expect(previewTourData(draft(s, {}), (c) => c)).toBeNull();
+  });
+});
+
+describe("pick-ups along the way", () => {
+  it("go on the first train only", () => {
+    const s = [stop("a", "TON", "Humphrey Bean"), stop("b", "RYE", "Waterworks")];
+    const d = {
+      ...draft(s, { "AFK>TON": { dep: "08:30", arr: "09:10" }, "TON>RYE": { dep: "11:00", arr: "12:00" }, "home:RYE>AFK": { dep: "22:00", arr: "22:22" } }),
+      pickups: [{ crs: "PLC", name: "Pluckley", dep: "08:37" }, { crs: "MRN", name: "Marden", dep: "08:46" }],
+    };
+    const { connections } = tourRows(d, s, "Ashford");
+    expect(connections[0].also_board_at).toEqual(d.pickups);
+    expect(connections[1].also_board_at).toEqual([]);
   });
 });

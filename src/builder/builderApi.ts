@@ -152,6 +152,8 @@ export interface Draft {
   finishBy: string; // HH:MM
   /** Minutes on the platform before each train. */
   buffer: number;
+  /** Stations people join the first train at, with its time there. */
+  pickups: Pickup[];
   stops: DraftStop[];
   /** Trains picked per journey (see legs.ts). */
   trains: Record<string, ChosenTrain>;
@@ -162,6 +164,12 @@ export interface Draft {
   ready?: boolean;
   shareCode?: string;
   adminCode?: string;
+}
+
+export interface Pickup {
+  crs: string;
+  name: string;
+  dep: string; // HH:MM
 }
 
 export interface Organiser {
@@ -206,11 +214,11 @@ export async function loadDraft(id: string): Promise<Draft> {
   const crawlRow = async () => {
     const full = await supabase
       .from("crawls")
-      .select("id,owner_id,name,crawl_date,region,finish_by,finish_crs,share_code,planned_trains,station_buffer_min")
+      .select("id,owner_id,name,crawl_date,region,finish_by,finish_crs,share_code,planned_trains,station_buffer_min,pickups")
       .eq("id", id)
       .single();
     // Before the newer database updates are run, some columns aren't there yet.
-    if (full.error && /planned_trains|finish_crs/i.test(full.error.message))
+    if (full.error && /planned_trains|finish_crs|pickups/i.test(full.error.message))
       return supabase.from("crawls").select("id,owner_id,name,crawl_date,region,finish_by,share_code,station_buffer_min").eq("id", id).single();
     return full;
   };
@@ -236,6 +244,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     planned_trains?: Record<string, ChosenTrain> | null;
     finish_crs?: string | null;
     station_buffer_min?: number | null;
+    pickups?: Pickup[] | null;
   };
   const { data: sess } = await supabase.auth.getSession();
   type N = {
@@ -265,6 +274,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     startTime: (origin?.available_from ?? "11:00").slice(0, 5),
     finishBy: (c.finish_by ?? "23:00").slice(0, 5),
     buffer: c.station_buffer_min ?? 5,
+    pickups: c.pickups ?? [],
     shareCode: c.share_code,
     adminCode: (codes.data as string | null) ?? undefined,
     trains: c.planned_trains ?? {},
@@ -293,6 +303,7 @@ export async function loadDraft(id: string): Promise<Draft> {
 /** A save error with the database's reason added, so problems can be fixed. */
 function saveError(what: string, e: { message?: string } | null | undefined): Error {
   const why = e?.message ?? "";
+  if (/pickups/i.test(why)) return new Error(`${what}: the "pick-ups" database update hasn't been run yet (20261127090000_pickups.sql).`);
   if (/finish_crs/i.test(why)) return new Error(`${what}: the "finish station" database update hasn't been run yet (20261127050000_finish_station.sql).`);
   if (/fetch|network/i.test(why)) return new Error(`${what}. Check your signal and try again.`);
   return new Error(why ? `${what}. (${why})` : `${what}. Try again.`);
@@ -318,6 +329,7 @@ export async function saveDraft(d: Draft): Promise<Draft> {
   };
   if (Object.keys(d.trains).length) fields.planned_trains = d.trains;
   if (d.endCrs || d.id) fields.finish_crs = d.endCrs;
+  if (d.pickups.length || d.id) fields.pickups = d.pickups;
   if (id) {
     const { error } = await supabase.from("crawls").update(fields).eq("id", id).select("id");
     if (error) throw saveError("Couldn't save the tour", error);
@@ -405,4 +417,11 @@ export function peopleLabel(total: number, past = false): string {
   const others = Math.max(0, total - 1);
   if (others === 0) return past ? "Just you" : "Just you so far";
   return `You + ${others} ${others === 1 ? "other" : "others"}`;
+}
+
+/** The stations a train stops at between two stations (for pick-ups along the way). */
+export async function trainStops(from: string, to: string, date: string, depMin: number): Promise<{ crs: string; dep: number }[]> {
+  const { data, error } = await supabase.rpc("train_stops", { p_from: from, p_to: to, p_date: date, p_dep: depMin });
+  if (error) return [];
+  return ((data ?? []) as { crs: string; dep_min: number }[]).map((r) => ({ crs: r.crs.trim(), dep: r.dep_min }));
 }
