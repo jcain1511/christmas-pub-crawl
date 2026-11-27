@@ -17,7 +17,18 @@ import { StatusBar } from "expo-status-bar";
 import { duration, mins } from "../../engine/schedule";
 import { PubPicker } from "../PubPicker";
 import { C } from "../theme";
-import { deleteTour, loadDraft, newKey, saveDraft, tourOrganisers, tourPeople, type Draft, type DraftStop, type Organiser } from "./builderApi";
+import {
+  deleteTour,
+  loadDraft,
+  newKey,
+  peopleLabel,
+  saveDraft,
+  tourOrganisers,
+  tourPeople,
+  type Draft,
+  type DraftStop,
+  type Organiser,
+} from "./builderApi";
 import { keepValidTrains, tourLegs } from "./legs";
 import { TrainsPage } from "./TrainsPage";
 import { REGIONS, REGION_STATIONS, findStation, type RegionStation } from "./regionStations";
@@ -423,10 +434,12 @@ function SharePage({
         <Section title="Who's coming">
           <View style={ui.card}>
             <Text style={styles.value}>
-              👥 {people.total} {people.total === 1 ? "person has" : "people have"} joined
+              👥 {peopleLabel(people.total)}
             </Text>
             <Text style={[ui.hint, { marginTop: 4 }]}>
-              {people.with_account} with an account · the rest joined with the code. (Including you.)
+              {people.total <= 1
+                ? "Share the group code and everyone who joins shows up here."
+                : `${people.with_account} with an account, the rest joined with the code.`}
             </Text>
           </View>
         </Section>

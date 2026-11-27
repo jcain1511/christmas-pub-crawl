@@ -341,3 +341,13 @@ export async function timetableStatus(): Promise<{ validTo: string | null; loade
   const row = (Array.isArray(data) ? data[0] : data) as { valid_to: string | null; loaded_at: string | null } | undefined;
   return { validTo: row?.valid_to ?? null, loadedAt: row?.loaded_at ?? null };
 }
+
+/**
+ * "Just you" / "You + 3 others", counting you (the organiser looking) apart
+ * from everyone else who's joined. `total` includes you.
+ */
+export function peopleLabel(total: number, past = false): string {
+  const others = Math.max(0, total - 1);
+  if (others === 0) return past ? "Just you" : "Just you so far";
+  return `You + ${others} ${others === 1 ? "other" : "others"}`;
+}

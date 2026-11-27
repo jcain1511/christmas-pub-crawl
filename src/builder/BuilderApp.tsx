@@ -20,6 +20,7 @@ import {
   getAccount,
   createAccount,
   leaveMyTour,
+  peopleLabel,
   myTours,
   passwordChecks,
   signInWithPassword,
@@ -409,7 +410,7 @@ function MyTours(props: {
             </View>
             <Text style={ui.muted}>
               {prettyDate(t.crawl_date)} · {t.stops} {t.stops === 1 ? "pub" : "pubs"}
-              {t.people != null ? ` · ${t.people} ${t.people === 1 ? "person" : "people"} joined` : ""}
+              {t.people != null ? ` · ${peopleLabel(t.people)}` : ""}
             </Text>
             <View style={styles.codes}>
               <Text style={styles.codeChip}>Group code {t.share_code}</Text>
@@ -433,7 +434,7 @@ function MyTours(props: {
             <Text style={styles.tourName}>🍻 {t.name}</Text>
             <Text style={ui.muted}>
               {prettyDate(t.crawl_date)} · {t.stops} {t.stops === 1 ? "pub" : "pubs"}
-              {t.people != null ? ` · ${t.people} came` : ""}
+              {t.people != null ? ` · ${peopleLabel(t.people, true)}` : ""}
             </Text>
             {!t.is_owner && (
               <Pressable onPress={() => leave(t)} hitSlop={8} style={{ alignSelf: "flex-end" }}>
