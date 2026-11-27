@@ -19,26 +19,41 @@ export async function getAccount(): Promise<Account | null> {
   return { id: u.id, email: u.email };
 }
 
-/** Step 1 of signing in: email a 6-digit code. Creates the account if it's new. */
-export async function sendSignInCode(email: string): Promise<void> {
+const validEmail = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+
+/**
+ * Email + password for now. (Emailed 6-digit codes need our own email
+ * service, which comes with the website's domain.)
+ */
+export async function signInWithPassword(email: string, password: string): Promise<Account> {
   const clean = email.trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) throw new Error("Please enter a valid email address.");
-  const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
-  if (error) {
-    if (/rate|seconds|too many/i.test(error.message)) throw new Error("Please wait a minute before asking for another code.");
-    throw new Error("Couldn't send the code. Check your signal and try again.");
+  if (!validEmail(clean)) throw new Error("Please enter a valid email address.");
+  const { data, error } = await supabase.auth.signInWithPassword({ email: clean, password });
+  if (error || !data.user?.email) {
+    if (/confirm/i.test(error?.message ?? "")) throw new Error("Please tap the link in your confirmation email first, then sign in.");
+    if (/invalid/i.test(error?.message ?? "")) throw new Error("That email and password don't match.");
+    throw new Error("Couldn't sign in. Check your signal and try again.");
   }
+  return { id: data.user.id, email: data.user.email };
 }
 
-/** Step 2: the code from the email. */
-export async function verifySignInCode(email: string, code: string): Promise<Account> {
-  const { data, error } = await supabase.auth.verifyOtp({
-    email: email.trim().toLowerCase(),
-    token: code.replace(/\s+/g, ""),
-    type: "email",
-  });
-  if (error || !data.user?.email) throw new Error("That code didn't work. Check it, or ask for a new one.");
-  return { id: data.user.id, email: data.user.email };
+/**
+ * Create an account. Returns the account if it's ready straight away, or null
+ * if Supabase has emailed a confirmation link that needs tapping first.
+ */
+export async function createAccount(email: string, password: string): Promise<Account | null> {
+  const clean = email.trim().toLowerCase();
+  if (!validEmail(clean)) throw new Error("Please enter a valid email address.");
+  if (password.length < 8) throw new Error("Use at least 8 characters for your password.");
+  const { data, error } = await supabase.auth.signUp({ email: clean, password });
+  if (error) {
+    if (/registered|exists/i.test(error.message)) throw new Error("There's already an account with that email. Sign in instead.");
+    if (/rate|seconds|too many/i.test(error.message)) throw new Error("Please wait a minute and try again.");
+    if (/not authori[sz]ed/i.test(error.message)) throw new Error("While we're testing, accounts can only be made with team email addresses.");
+    throw new Error(error.message || "Couldn't create the account. Try again.");
+  }
+  if (data.session && data.user?.email) return { id: data.user.id, email: data.user.email };
+  return null;
 }
 
 export async function signOutAccount(): Promise<void> {

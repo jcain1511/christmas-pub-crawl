@@ -18,10 +18,10 @@ import { joinWithCode, type Joined } from "../api";
 import { C } from "../theme";
 import {
   getAccount,
+  createAccount,
   myTours,
-  sendSignInCode,
+  signInWithPassword,
   signOutAccount,
-  verifySignInCode,
   type Account,
   type TourSummary,
 } from "./builderApi";
@@ -160,17 +160,27 @@ function Landing(props: { account: Account | null; onExit: () => void; onJoined:
 /* ------------------------------------------------------------------ */
 
 function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Account) => void }) {
+  const [mode, setMode] = useState<"signin" | "create">("signin");
   const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkEmail, setCheckEmail] = useState(false);
 
-  const run = async (f: () => Promise<void>) => {
+  const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await f();
+      if (mode === "signin") {
+        onSignedIn(await signInWithPassword(email, password));
+      } else {
+        const a = await createAccount(email, password);
+        if (a) onSignedIn(a);
+        else {
+          setCheckEmail(true);
+          setMode("signin");
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
     } finally {
@@ -181,57 +191,63 @@ function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (a: Ac
   return (
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="light" />
-      <Header title="Sign in" sub="We'll email you a 6-digit code" onBack={sentTo ? () => setSentTo(null) : onBack} />
+      <Header title={mode === "signin" ? "Sign in" : "Create an account"} sub="To build tours and see My tours" onBack={onBack} />
       <ScrollView contentContainerStyle={ui.body} keyboardShouldPersistTaps="handled">
-        {!sentTo ? (
-          <>
-            <Text style={ui.hint}>New here? The same step creates your account.</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              placeholderTextColor={C.muted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              returnKeyType="send"
-              onSubmitEditing={() => run(async () => (await sendSignInCode(email), setSentTo(email.trim())))}
-              style={ui.input}
-            />
-            {error ? <Text style={ui.error}>{error}</Text> : null}
-            <Button
-              label="Email me a code"
-              busy={busy}
-              disabled={!email.trim()}
-              onPress={() => run(async () => (await sendSignInCode(email), setSentTo(email.trim())))}
-            />
-          </>
-        ) : (
-          <>
-            <Text style={ui.hint}>We've sent a code to {sentTo}. It can take a minute; check your junk folder too.</Text>
-            <TextInput
-              value={code}
-              onChangeText={setCode}
-              placeholder="123456"
-              placeholderTextColor={C.muted}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              maxLength={8}
-              style={[ui.input, styles.otp]}
-            />
-            {error ? <Text style={ui.error}>{error}</Text> : null}
-            <Button
-              label="Sign in"
-              busy={busy}
-              disabled={code.trim().length < 6}
-              onPress={() => run(async () => onSignedIn(await verifySignInCode(sentTo, code)))}
-            />
-            <Button label="Send a new code" kind="ghost" disabled={busy} onPress={() => run(() => sendSignInCode(sentTo))} />
-          </>
+        <View style={styles.tabs}>
+          {(["signin", "create"] as const).map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => {
+                setMode(m);
+                setError(null);
+              }}
+              style={[styles.tab, mode === m && styles.tabOn]}
+            >
+              <Text style={[styles.tabText, mode === m && styles.tabTextOn]}>{m === "signin" ? "Sign in" : "New account"}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {checkEmail && (
+          <View style={styles.notice}>
+            <Text style={{ color: C.ink }}>
+              📧 Nearly there! We've emailed you a link. Tap it to confirm your account (it may open a blank page, that's fine),
+              then come back and sign in.
+            </Text>
+          </View>
         )}
+        <TextInput
+          value={email}
+          onChangeText={setEmail}
+          placeholder="Email"
+          placeholderTextColor={C.muted}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          style={ui.input}
+        />
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          placeholder={mode === "create" ? "Password (8+ characters)" : "Password"}
+          placeholderTextColor={C.muted}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete={mode === "create" ? "new-password" : "current-password"}
+          textContentType={mode === "create" ? "newPassword" : "password"}
+          returnKeyType="go"
+          onSubmitEditing={submit}
+          style={ui.input}
+        />
+        {error ? <Text style={ui.error}>{error}</Text> : null}
+        <Button
+          label={mode === "signin" ? "Sign in" : "Create account"}
+          busy={busy}
+          disabled={!email.trim() || !password}
+          onPress={submit}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -351,7 +367,12 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: C.ink,
   },
-  otp: { fontSize: 26, letterSpacing: 8, textAlign: "center", height: 60, fontWeight: "800" },
+  tabs: { flexDirection: "row", backgroundColor: C.card, borderRadius: 12, padding: 4 },
+  tab: { flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: "center" },
+  tabOn: { backgroundColor: C.red },
+  tabText: { color: C.ink, fontWeight: "700" },
+  tabTextOn: { color: "#fff" },
+  notice: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
   signOut: { color: "#F6D7D7", fontWeight: "700" },
   tourName: { fontSize: 18, fontWeight: "800", color: C.ink },
   codes: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8 },
