@@ -9,7 +9,7 @@ export type StopState = "done" | "next" | "todo";
 
 export interface RouteStop {
   key: string;
-  /** Town (or station name if the town isn't known). */
+  /** The station's name (or the town, if the station isn't known). */
   label: string;
   /** The station this stop is at, if known. */
   crs: string | null;
@@ -42,7 +42,8 @@ export function buildRoute(plan: Plan, names: Record<string, string>, done: Reco
     }
     stops.push({
       key: node.id,
-      label: node.town || (crs ? names[crs] ?? crs : node.name),
+      // Station names on the board and map (a pub's "town" can be its street).
+      label: crs ? names[crs] ?? node.town ?? crs : node.town || node.name,
       crs,
       nodeIndexes: [i],
       pubNames: [node.name],

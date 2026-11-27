@@ -6,18 +6,11 @@ import { buildRoute, stopLabel } from "./route";
 describe("Calling at", () => {
   const plan = decemberTour(5);
 
-  it("lists the December tour's pubs in order", () => {
+  it("lists the December tour's stops in order, by station", () => {
     const route = buildRoute(plan, STATIONS, {});
-    expect(route.map(stopLabel)).toEqual([
-      "Tonbridge",
-      "Tunbridge Wells",
-      "St Leonards",
-      "Eastbourne",
-      "Bexhill",
-      "Hastings",
-      "Rye",
-      "Ashford",
-    ]);
+    expect(route.map(stopLabel)).toEqual(
+      ["TON", "TBW", "SLQ", "EBN", "BEX", "HGS", "RYE", "AFK"].map((crs) => STATIONS[crs] ?? crs)
+    );
   });
 
   it("marks done stops and the next one", () => {

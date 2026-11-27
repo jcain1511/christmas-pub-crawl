@@ -90,6 +90,8 @@ export function TourEditor({
 
   const stations = REGION_STATIONS[draft?.region ?? "south-east"];
   const locked = !!draft?.id && draft.date < londonToday();
+  // Once the tour's under way (a pub ticked off), what's happened can't change.
+  const started = !!draft?.stops.some((s) => s.doneAt);
 
   const update = (patch: Partial<Draft>) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -123,6 +125,7 @@ export function TourEditor({
     );
   };
   const moveStop = (i: number, by: -1 | 1) => {
+    if (draft!.stops[i].doneAt || draft!.stops[i + by]?.doneAt) return;
     const next = [...draft!.stops];
     [next[i], next[i + by]] = [next[i + by], next[i]];
     changeStops(next);
@@ -225,6 +228,13 @@ export function TourEditor({
             </Text>
           </View>
         )}
+        {started && !locked && page === "stops" && (
+          <View style={styles.banner}>
+            <Text style={styles.bannerText}>
+              🍻 The tour's under way, so the start and the pubs already ticked off are locked. You can still change what's to come.
+            </Text>
+          </View>
+        )}
         {locked && (
           <View style={styles.banner}>
             <Text style={styles.bannerText}>This tour's date has passed, so it's kept as it was. Build a new one for your next crawl!</Text>
@@ -245,7 +255,7 @@ export function TourEditor({
         </Section>
 
         <Section title="Date">
-          <Pressable disabled={locked} onPress={() => setCalendar(true)} style={[ui.card, styles.rowBetween]}>
+          <Pressable disabled={locked || started} onPress={() => setCalendar(true)} style={[ui.card, styles.rowBetween]}>
             <Text style={styles.value}>📅 {prettyDate(draft.date)}</Text>
             {!locked && <Text style={styles.change}>Change</Text>}
           </Pressable>
@@ -272,7 +282,7 @@ export function TourEditor({
 
         <Section title="Start and finish">
           <View style={styles.places}>
-            <Pressable disabled={locked} onPress={() => setPicking("start")} style={[ui.card, styles.place]}>
+            <Pressable disabled={locked || started} onPress={() => setPicking("start")} style={[ui.card, styles.place]}>
               <Text style={styles.placeLabel}>🚉 Start</Text>
               <Text style={[styles.placeName, !start && styles.placeEmpty]} numberOfLines={2}>
                 {start ? start.name : "Choose a station"}
@@ -302,7 +312,7 @@ export function TourEditor({
           <Stepper
             label="Start from"
             value={draft.startTime}
-            disabled={locked}
+            disabled={locked || started}
             onMinus={() => update({ startTime: toHHMM((toMin(draft.startTime) + 1440 - 15) % 1440) })}
             onPlus={() => update({ startTime: toHHMM((toMin(draft.startTime) + 15) % 1440) })}
           />
@@ -337,7 +347,7 @@ export function TourEditor({
                     🚉 {s.stationName} · 🚶 {mins(s.walkFrom)} there, {mins(s.walkTo)} back
                   </Text>
                 </View>
-                {!locked && (
+                {!locked && !s.doneAt && (
                   <View style={styles.moveCol}>
                     <Pressable disabled={i === 0} onPress={() => moveStop(i, -1)} hitSlop={6}>
                       <Text style={[styles.move, i === 0 && styles.moveOff]}>▲</Text>
@@ -352,12 +362,13 @@ export function TourEditor({
                 <Stepper
                   label="🍺 Time in the pub"
                   value={duration(s.stay)}
-                  disabled={locked}
+                  disabled={locked || !!s.doneAt}
                   onMinus={() => updateStop(s.key, { stay: Math.max(10, s.stay - 10) })}
                   onPlus={() => updateStop(s.key, { stay: Math.min(240, s.stay + 10) })}
                 />
               </View>
-              {!locked && (
+              {s.doneAt && <Text style={styles.doneTag}>✅ Done</Text>}
+              {!locked && !s.doneAt && (
                 <Pressable
                   onPress={() =>
                     Alert.alert("Remove this pub?", s.pubName, [
@@ -397,6 +408,7 @@ export function TourEditor({
             draft={draft}
             locked={locked}
             dirty={dirty}
+            doneStops={new Set(draft.stops.filter((x) => x.doneAt).map((x) => x.pubName))}
             onTrains={(trains) => update({ trains })}
             onOpenTour={draft.id ? () => onOpenTour(draft.id!) : undefined}
           />
@@ -717,6 +729,7 @@ const styles = StyleSheet.create({
   tabText: { color: "#F6D7D7", fontWeight: "800", fontSize: 13 },
   tabTextOn: { color: C.red },
   homeCard: { borderWidth: 2, borderColor: C.gold },
+  doneTag: { color: C.green, fontWeight: "800", marginTop: 8, textAlign: "right" },
   tickRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
   places: { flexDirection: "row", gap: 10 },
   place: { flex: 1, gap: 4 },

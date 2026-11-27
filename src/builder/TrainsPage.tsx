@@ -33,6 +33,8 @@ export function TrainsPage(props: {
   draft: Draft;
   locked: boolean;
   dirty: boolean;
+  /** Pubs ticked off on the day: the trains to them have been and gone. */
+  doneStops?: Set<string>;
   onTrains: (trains: Record<string, ChosenTrain>) => void;
   onOpenTour?: () => void;
 }) {
@@ -174,7 +176,7 @@ export function TrainsPage(props: {
                     )}
                     <Step time={p.train ? hhmm(p.train.dep) : "–"} dot={isFinish ? "finish" : "train"}>
                       <Pressable
-                        disabled={locked}
+                        disabled={locked || !!(p.leg.toPub && props.doneStops?.has(p.leg.toPub))}
                         onPress={() => setSwap(p)}
                         style={({ pressed }) => [styles.trainCard, (p.tooEarly || !p.train) && styles.trainCardBad, pressed && { opacity: 0.7 }]}
                       >
@@ -183,7 +185,11 @@ export function TrainsPage(props: {
                             {p.train?.isBus ? "🚌 " : "🚆 "}
                             {p.leg.fromName} → {p.leg.toName}
                           </Text>
-                          {!locked && <Text style={styles.change}>Change</Text>}
+                          {!locked && !(p.leg.toPub && props.doneStops?.has(p.leg.toPub)) ? (
+                            <Text style={styles.change}>Change</Text>
+                          ) : p.leg.toPub && props.doneStops?.has(p.leg.toPub) ? (
+                            <Text style={styles.doneTag}>✅ Taken</Text>
+                          ) : null}
                         </View>
                         {p.train ? (
                           <Text style={styles.trainMeta}>
@@ -263,6 +269,8 @@ export function TrainsPage(props: {
           planned={swap}
           options={options[`${swap.leg.fromCrs}>${swap.leg.toCrs}`] ?? []}
           walkTo={swap.leg.fromPub ? (stopByPub.get(swap.leg.fromPub)?.walkTo ?? 0) : 0}
+          walkFrom={swap.leg.toPub ? (stopByPub.get(swap.leg.toPub)?.walkFrom ?? 0) : 0}
+          nextLeave={swap.leg.toPub ? (timesFor(swap.leg.toPub)?.leave ?? null) : null}
           buffer={draft.buffer}
           arrivedAt={swap.leg.fromPub ? (timesFor(swap.leg.fromPub)?.arrive ?? null) : null}
           onClose={() => setSwap(null)}
@@ -329,16 +337,26 @@ function Walk(props: { text: string; url?: string }) {
   );
 }
 
+/** "The Opera House" → "Opera House", trimmed so two fit side by side. */
+const shortName = (name: string) => {
+  const n = name.replace(/^the /i, "");
+  return n.length > 16 ? `${n.slice(0, 15)}…` : n;
+};
+
 function SwapSheet(props: {
   planned: PlannedLeg;
   options: TrainOption[];
   walkTo: number;
+  walkFrom: number;
+  /** When you'd leave the next pub (its next train), null if it's the last. */
+  nextLeave: number | null;
   buffer: number;
   arrivedAt: number | null;
   onPick: (t: TrainOption | null) => void;
   onClose: () => void;
 }) {
-  const { planned, options, walkTo, buffer, arrivedAt } = props;
+  const { planned, options, walkTo, walkFrom, nextLeave, buffer, arrivedAt } = props;
+  const toPub = planned.leg.toPub;
   const around = planned.train?.dep ?? planned.readyAt;
   const shown = options.filter((t) => t.dep >= around - 120 && t.dep <= around + 180);
   return (
@@ -354,12 +372,15 @@ function SwapSheet(props: {
         </View>
         <Text style={[ui.hint, { marginVertical: 10 }]}>
           {planned.leg.fromPub && arrivedAt != null
-            ? `You'd get to ${planned.leg.fromPub} at ${hhmm(arrivedAt)}. Each train shows your time there.`
-            : `Ready to leave from ${hhmm(planned.readyAt)}.`}
+            ? `Each train shows your time at ${planned.leg.fromPub}${toPub ? ` and at ${toPub}` : ""}.`
+            : toPub
+              ? `Each train shows your time at ${toPub}.`
+              : `Ready to leave from ${hhmm(planned.readyAt)}.`}
         </Text>
         <ScrollView>
           {shown.map((t) => {
             const pubTime = arrivedAt != null ? t.dep - buffer - walkTo - arrivedAt : null;
+            const nextTime = toPub ? (nextLeave != null ? nextLeave - (t.arr + walkFrom) : null) : undefined;
             const cant = t.dep < planned.readyAt && !planned.leg.fromPub ? true : pubTime != null && pubTime < 0;
             const current = planned.train && t.dep === planned.train.dep;
             return (
@@ -380,9 +401,22 @@ function SwapSheet(props: {
                   </Text>
                   {t.dest ? <Text style={ui.muted}>to {t.dest}</Text> : null}
                 </View>
-                {pubTime != null && (
-                  <Text style={[styles.pubTime, pubTime < 20 && { color: C.amber }]}>{cant ? "Too soon" : `🍺 ${duration(pubTime)}`}</Text>
-                )}
+                <View style={{ alignItems: "flex-end", gap: 2 }}>
+                  {pubTime != null && (
+                    <Text style={[styles.pubTime, pubTime < 20 && { color: C.amber }]}>
+                      {cant ? "Too soon" : `🍺 ${duration(pubTime)} at ${shortName(planned.leg.fromPub!)}`}
+                    </Text>
+                  )}
+                  {!cant && nextTime !== undefined && (
+                    <Text style={[styles.pubTimeNext, nextTime != null && nextTime < 20 && { color: C.amber }]}>
+                      {nextTime == null
+                        ? `then ${shortName(toPub!)} till the end`
+                        : nextTime < 0
+                          ? `misses the next train`
+                          : `then ${duration(nextTime)} at ${shortName(toPub!)}`}
+                    </Text>
+                  )}
+                </View>
               </Pressable>
             );
           })}
@@ -441,4 +475,6 @@ const styles = StyleSheet.create({
   option: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 2, borderColor: "transparent" },
   optionOn: { borderColor: C.green },
   pubTime: { color: C.green, fontWeight: "800", ...tabular },
+  pubTimeNext: { color: C.muted, fontWeight: "700", fontSize: 12, ...tabular },
+  doneTag: { color: C.green, fontWeight: "800" },
 });

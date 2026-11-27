@@ -24,6 +24,7 @@ export function tourRows(d: Draft, stops: DraftStop[], startName: string, endNam
       default_stay_min: s.stay,
       walk_from_min: s.walkFrom,
       walk_to_min: s.walkTo,
+      completed_at: s.doneAt ?? null,
     })),
   ];
   if (home) nodes.push({ position: stops.length + 1, type: "end", label: home.toName, station_crs: home.toCrs });
@@ -98,7 +99,7 @@ export function previewTourData(d: Draft, stationName: (crs: string) => string):
         fixed_stay_min: null,
         min_stay_min: null,
         default_stay_min: (n.default_stay_min as number) ?? null,
-        completed_at: null,
+        completed_at: (n.completed_at as string) ?? null,
         venue: pub ? { name: pub.pubName, address: pub.street } : null,
       };
     }),

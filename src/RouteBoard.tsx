@@ -78,9 +78,9 @@ export function RouteMap(props: {
   const { stops, originCrs, joinPoints = [], schedule, routeName, onClose } = props;
   const map = useRef<MapView>(null);
   // The rest of the region's railway (from the timetable), so lines follow the track.
-  const [, setNetworkReady] = useState(false);
+  const [network, setNetwork] = useState<"loading" | "ok" | "failed">("loading");
   useEffect(() => {
-    loadRailNetwork().then(setNetworkReady);
+    loadRailNetwork().then((ok) => setNetwork(ok ? "ok" : "failed"));
   }, []);
   const pubCount = stops.reduce((n, s) => n + s.nodeIndexes.length, 0);
   const doneCount = stops.filter((s) => s.state === "done").reduce((n, s) => n + s.nodeIndexes.length, 0);
@@ -225,7 +225,10 @@ export function RouteMap(props: {
           </MapView>
         )}
         {region && (
-          <Text style={styles.legend}>🚆 Pub stop (numbered)  ·  JOIN Pick-up station  ·  Grey line: ride to the first pub</Text>
+          <Text style={styles.legend}>
+            🚆 Pub stop (numbered)  ·  JOIN Pick-up station  ·  Grey line: ride to the first pub
+            {network === "failed" ? "\n(Railway lines couldn't load, so some stops are joined directly.)" : ""}
+          </Text>
         )}
 
         <ScrollView contentContainerStyle={styles.list}>

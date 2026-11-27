@@ -136,6 +136,8 @@ export interface DraftStop {
   walkFrom: number; // minutes, station → pub
   walkTo: number; // minutes, pub → station
   stay: number; // minutes in the pub
+  /** Ticked off on the day: locked, and kept when the tour is saved. */
+  doneAt?: string | null;
 }
 
 export interface Draft {
@@ -214,7 +216,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     crawlRow(),
     supabase
       .from("crawl_nodes")
-      .select("position,type,label,station_crs,available_from,default_stay_min,walk_from_min,walk_to_min,venue_id,venue:venues(name,address,lat,lng,osm_id)")
+      .select("position,type,label,station_crs,available_from,default_stay_min,walk_from_min,walk_to_min,venue_id,completed_at,venue:venues(name,address,lat,lng,osm_id)")
       .eq("crawl_id", id)
       .order("position"),
     supabase.rpc("crawl_admin_code", { p_crawl: id }),
@@ -243,6 +245,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     walk_from_min: number | null;
     walk_to_min: number | null;
     venue_id: string | null;
+    completed_at: string | null;
     venue: { name: string; address: string | null; lat: number | null; lng: number | null; osm_id: string | null } | null;
   };
   const rows = (nodes.data ?? []) as unknown as N[];
@@ -279,6 +282,7 @@ export async function loadDraft(id: string): Promise<Draft> {
         walkFrom: n.walk_from_min ?? 5,
         walkTo: n.walk_to_min ?? 5,
         stay: n.default_stay_min ?? 60,
+        doneAt: n.completed_at,
       })),
   };
 }
