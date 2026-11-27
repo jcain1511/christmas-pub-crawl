@@ -35,7 +35,9 @@ export interface PlannedLeg {
   train: TrainOption | null; // null: no train found
   chosen: boolean; // organiser picked it (rather than suggested)
   readyAt: number; // earliest you could be on the platform
-  tooEarly: boolean; // chosen train leaves before you could get there
+  tooEarly: boolean; // chosen train leaves before you could possibly get there
+  /** A chosen train that means leaving the pub earlier than planned: the stay you'd planned. */
+  cutShort?: number | null;
   late: boolean; // train home leaves after the finish time
   walkMinutes?: number; // walks between two pubs (no train)
 }
@@ -147,14 +149,17 @@ export function planTour(args: {
     const leaveStation = train ? train.dep : readyAt;
     const leavePub = leaveStation - buffer - (fromStop ? fromStop.walkTo : 0);
     if (fromStop) closeStop(fromStop.key, arriveAtPub, leavePub);
+    // The earliest you could possibly catch a train: straight out of the pub
+    // (or, from the start, just after the start time with the buffer earlier).
+    const earliest = fromStop ? (arriveAtPub ?? at) + fromStop.walkTo + buffer : start;
     planned.push({
       leg,
       train,
       chosen: isChosen,
       readyAt,
-      // From the start you can pick a train a few minutes after the start time:
-      // you'll just need to be on the platform a little earlier.
-      tooEarly: !!train && train.dep < (fromStop ? readyAt : start),
+      tooEarly: !!train && train.dep < earliest,
+      // Makeable, but means less time in the pub than planned.
+      cutShort: !!train && fromStop && train.dep >= earliest && train.dep < readyAt ? fromStop.stay : null,
       late: leg.home && !!train && train.dep > finish,
     });
 

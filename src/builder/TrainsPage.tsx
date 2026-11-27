@@ -218,6 +218,9 @@ export function TrainsPage(props: {
                           {isFinish && <Text style={[styles.badge, styles.badgeHome]}>{p.leg.toCrs === draft.startCrs ? "Home" : "Last train"}</Text>}
                         </View>
                         {p.tooEarly && <Text style={ui.error}>Leaves before you could get there. Pick a later one.</Text>}
+                        {p.cutShort != null && !p.tooEarly && (
+                          <Text style={styles.warnText}>Less time at {p.leg.fromPub} than the {duration(p.cutShort)} you planned. That's fine if you meant it.</Text>
+                        )}
                         {first === p && (
                           <Pickups
                             from={p.leg.fromCrs}

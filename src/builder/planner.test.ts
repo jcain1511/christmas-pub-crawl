@@ -39,10 +39,17 @@ describe("planTour", () => {
     expect(hhmm(b.leave!)).toBe("22:21");
   });
 
-  it("keeps a train the organiser chose, and flags it if you can't make it", () => {
+  it("keeps a train the organiser chose that cuts a pub short, without calling it impossible", () => {
+    // At the Opera House 12:05; 12:40 still makes it (12:05 + 5 walk + 5 buffer), just short of the planned hour.
     const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: { "TBW>RYE": { dep: "12:40", arr: "13:40" } }, options });
     expect(hhmm(p.legs[1].train!.dep)).toBe("12:40");
     expect(p.legs[1].chosen).toBe(true);
+    expect(p.legs[1].tooEarly).toBe(false);
+    expect(p.legs[1].cutShort).toBe(60);
+  });
+
+  it("flags a chosen train you couldn't possibly make", () => {
+    const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: { "TBW>RYE": { dep: "12:10", arr: "13:10" } }, options: { ...options, "TBW>RYE": [t("12:10", "13:10"), ...options["TBW>RYE"]] } });
     expect(p.legs[1].tooEarly).toBe(true);
   });
 
