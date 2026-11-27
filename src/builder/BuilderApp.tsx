@@ -48,7 +48,7 @@ export type BuilderStart = "landing" | "tours" | { editId: string; page: "stops"
 
 export function BuilderApp(props: {
   start: BuilderStart;
-  onExit: () => void;
+  onExit?: () => void;
   onJoined: (j: Joined) => void;
   onAccount: (a: Account | null) => void;
 }) {
@@ -161,7 +161,7 @@ export function BuilderApp(props: {
 
 function Landing(props: {
   account: Account | null;
-  onExit: () => void;
+  onExit?: () => void;
   onJoined: (j: Joined) => void;
   onOrganiserCode: (code: string) => void;
   onSignIn: () => void;
@@ -193,13 +193,16 @@ function Landing(props: {
   return (
     <KeyboardAvoidingView style={styles.landing} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="light" />
-      <Pressable onPress={props.onExit} style={styles.exit} hitSlop={12}>
-        <Text style={styles.exitText}>‹ Back</Text>
-      </Pressable>
+      {props.onExit && (
+        <Pressable onPress={props.onExit} style={styles.exit} hitSlop={12}>
+          <Text style={styles.exitText}>‹ Back</Text>
+        </Pressable>
+      )}
       <View style={styles.inner}>
-        <Text style={styles.logo}>🍺🚆</Text>
-        <Text style={styles.big}>Pub Crawl</Text>
-        <Text style={styles.tag}>Builder preview</Text>
+        <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️</Text>
+        <Text style={styles.logo}>🎅🍺🚆</Text>
+        <Text style={styles.big}>Christmas Pub Crawl</Text>
+        <Text style={styles.tag}>Your pub tour, live on the day</Text>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Going on a tour?</Text>
@@ -660,6 +663,7 @@ const styles = StyleSheet.create({
   exitText: { color: "#F6D7D7", fontSize: 16, fontWeight: "600" },
   inner: { flex: 1, justifyContent: "center", padding: 24 },
   logo: { fontSize: 44, textAlign: "center" },
+  snow: { color: "#F6D7D7", textAlign: "center", marginBottom: 12, opacity: 0.8 },
   big: { color: "#fff", fontSize: 32, fontWeight: "800", textAlign: "center", marginTop: 6 },
   tag: { color: "#F6D7D7", textAlign: "center", marginTop: 2, marginBottom: 24 },
   card: { backgroundColor: C.bg, borderRadius: 18, padding: 18 },

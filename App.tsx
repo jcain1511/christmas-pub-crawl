@@ -4,14 +4,14 @@ import { forgetJoined, getJoined, leaveTour, rememberJoined, type Joined } from 
 import { clearAllAlerts } from "./src/notifications";
 import { BuilderApp, type BuilderStart } from "./src/builder/BuilderApp";
 import { getAccount, myTours } from "./src/builder/builderApi";
-import { CodeScreen } from "./src/CodeScreen";
 import { LoadingScreen } from "./src/LoadingScreen";
 import { TourScreen } from "./src/TourScreen";
 
 /**
  * Mind the Pub.
  *
- * 1. Nothing is shown until a tour code is entered (CodeScreen).
+ * 1. The front page: your name and a tour code to join (no account needed),
+ *    or sign in to build and organise tours.
  * 2. The admin code opens the tour as admin; the group code, read-only.
  * 3. The phone remembers the tour, so next time it opens straight to it.
  *
@@ -20,7 +20,7 @@ import { TourScreen } from "./src/TourScreen";
  */
 export default function App() {
   const [joined, setJoined] = useState<Joined | null | undefined>(undefined);
-  // The tour builder preview, opened with a hidden code on the code screen.
+  // Where the front page opens (My tours for signed-in organisers, a tour's settings, …).
   const [builder, setBuilder] = useState<null | BuilderStart>(null);
   // Signed in with a proper account (not just a tour code)?
   const [hasAccount, setHasAccount] = useState(false);
@@ -81,11 +81,11 @@ export default function App() {
     return <LoadingScreen />;
   }
 
-  if (!joined && builder) {
+  if (!joined) {
     return (
       <BuilderApp
-        start={builder}
-        onExit={() => setBuilder(null)}
+        key={JSON.stringify(builder)}
+        start={builder ?? "landing"}
         onAccount={(a) => setHasAccount(!!a)}
         onJoined={(j) => {
           rememberJoined(j);
@@ -93,15 +93,6 @@ export default function App() {
           setJoined(j);
         }}
       />
-    );
-  }
-
-  if (!joined) {
-    return (
-      <>
-        <StatusBar style="light" />
-        <CodeScreen onJoined={setJoined} onBuilder={() => setBuilder("landing")} />
-      </>
     );
   }
 
