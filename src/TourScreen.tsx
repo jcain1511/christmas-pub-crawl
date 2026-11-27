@@ -138,7 +138,17 @@ export function TourScreen({
     setPulling(false);
   }, [refresh]);
 
-  const built = useMemo(() => (data ? planFromDb(data) : null), [data]);
+  // A tour still being built (no trains yet) can't be shown as a timetable.
+  const built = useMemo(() => {
+    if (!data || !data.connections?.length) return null;
+    try {
+      return planFromDb(data);
+    } catch (e) {
+      console.warn("Tour can't be shown yet", e);
+      return null;
+    }
+  }, [data]);
+  const notReady = !!data && !built;
 
   const plan: Plan | null = useMemo(() => {
     if (!built) return null;
@@ -235,6 +245,22 @@ export function TourScreen({
     },
     [crawlId]
   );
+
+  if (notReady) {
+    return (
+      <View style={[styles.screen, styles.centre, { padding: 28 }]}>
+        <StatusBar style="dark" />
+        <Text style={{ fontSize: 44 }}>🚧🍺</Text>
+        <Text style={[styles.loadText, { fontSize: 20, fontWeight: "800", marginTop: 10 }]}>This tour isn't ready yet</Text>
+        <Text style={[styles.loadText, { fontSize: 14, marginTop: 6, textAlign: "center" }]}>
+          The organiser is still choosing the trains. Check back soon!
+        </Text>
+        <Pressable onPress={onBack ?? onLeave} style={[styles.btn, { marginTop: 18 }]}>
+          <Text style={styles.btnText}>‹ Back</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   if ((!data || !built || !plan || !schedule || !planned) && !loadError) {
     return <LoadingScreen />;

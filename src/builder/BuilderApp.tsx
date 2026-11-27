@@ -334,8 +334,8 @@ function MyTours(props: {
   const upcoming = (tours ?? []).filter((t) => t.crawl_date >= today()).reverse();
   const past = (tours ?? []).filter((t) => t.crawl_date < today());
 
-  // Your own tours open in the builder; ones you've joined open the tour itself.
-  const open = (t: TourSummary) => (t.is_owner ? props.onOpen(t.id) : props.onOpenTour(t));
+  // Tours you organise open in the builder; ones you've joined open the tour itself.
+  const open = (t: TourSummary) => (t.role === "admin" ? props.onOpen(t.id) : props.onOpenTour(t));
 
   const leave = (t: TourSummary) =>
     Alert.alert(
@@ -391,7 +391,7 @@ function MyTours(props: {
             <View style={styles.nameRow}>
               <Text style={[styles.tourName, { flex: 1 }]}>{t.name}</Text>
               <Text style={[styles.badge, t.is_owner ? styles.badgeOwner : t.role === "admin" ? styles.badgeAdmin : null]}>
-                {t.is_owner ? "Yours" : t.role === "admin" ? "Running" : "Going"}
+                {t.is_owner ? "Yours" : t.role === "admin" ? "Co-organiser" : "Going"}
               </Text>
             </View>
             <Text style={ui.muted}>
@@ -410,7 +410,7 @@ function MyTours(props: {
                 </Pressable>
               )}
             </View>
-            <Text style={styles.editHint}>{t.is_owner ? "Tap to edit ›" : "Tap to open ›"}</Text>
+            <Text style={styles.editHint}>{t.role === "admin" ? "Tap to edit ›" : "Tap to open ›"}</Text>
           </Pressable>
         ))}
 

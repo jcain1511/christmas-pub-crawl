@@ -63,6 +63,8 @@ export async function joinWithCode(code: string): Promise<Joined> {
   }
   if (error) {
     if (/no crawl/i.test(error.message)) throw new Error("That code doesn't match a tour. Check it and try again.");
+    if (/needs an account/i.test(error.message))
+      throw new Error("That's an organiser code. Sign in to your account first, then enter it.");
     throw new Error("Couldn't connect. Check your signal and try again.");
   }
   const row = (Array.isArray(data) ? data[0] : data) as { crawl_id: string; role: Role };

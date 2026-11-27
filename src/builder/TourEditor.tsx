@@ -17,7 +17,8 @@ import { StatusBar } from "expo-status-bar";
 import { duration, mins } from "../../engine/schedule";
 import { PubPicker } from "../PubPicker";
 import { C } from "../theme";
-import { deleteTour, loadDraft, newKey, saveDraft, tourPeople, type Draft, type DraftStop } from "./builderApi";
+import { deleteTour, loadDraft, newKey, saveDraft, tourOrganisers, tourPeople, type Draft, type DraftStop, type Organiser } from "./builderApi";
+import { keepValidTrains, tourLegs, type Leg } from "./legs";
 import { REGIONS, REGION_STATIONS, findStation, type RegionStation } from "./regionStations";
 import { Button, Header, Section, Stepper, ui } from "./ui";
 
@@ -34,7 +35,7 @@ const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function blank(): Draft {
-  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, startTime: "11:00", finishBy: "23:00", stops: [] };
+  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, startTime: "11:00", finishBy: "23:00", stops: [], trains: {}, isOwner: true };
 }
 
 export function TourEditor({ id, onBack }: { id: string | null; onBack: () => void }) {
@@ -47,11 +48,14 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
   const [calendar, setCalendar] = useState(false);
 
   const [people, setPeople] = useState<{ total: number; with_account: number } | null>(null);
+  const [organisers, setOrganisers] = useState<Organiser[]>([]);
+  const [page, setPage] = useState<"stops" | "trains" | "share">("stops");
 
   useEffect(() => {
     if (!id) return;
     loadDraft(id).then(setDraft, (e) => setLoadError(e instanceof Error ? e.message : "Couldn't open the tour."));
     tourPeople(id).then(setPeople);
+    tourOrganisers(id).then(setOrganisers);
   }, [id]);
 
   const stations = REGION_STATIONS[draft?.region ?? "south-east"];
@@ -63,10 +67,30 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
   };
   const updateStop = (key: string, patch: Partial<DraftStop>) =>
     update({ stops: draft!.stops.map((s) => (s.key === key ? { ...s, ...patch } : s)) });
+
+  /**
+   * Any change to the stops' order or stations goes through here: trains for
+   * journeys that no longer exist are cleared, after a warning.
+   */
+  const changeStops = (stops: DraftStop[], startCrs: string | null = draft!.startCrs) => {
+    const startSt = startCrs ? findStation(startCrs) : undefined;
+    const legs = tourLegs(startSt ? { crs: startSt.crs, stationName: startSt.name } : null, stops);
+    const { kept, dropped } = keepValidTrains(draft!.trains, legs);
+    const apply = () => update({ stops, startCrs, trains: kept });
+    if (!dropped) return apply();
+    Alert.alert(
+      "This changes the train journeys",
+      `${dropped} ${dropped === 1 ? "train" : "trains"} you'd chosen won't fit the new order and will need choosing again.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Change it", style: "destructive", onPress: apply },
+      ]
+    );
+  };
   const moveStop = (i: number, by: -1 | 1) => {
     const next = [...draft!.stops];
     [next[i], next[i + by]] = [next[i + by], next[i]];
-    update({ stops: next });
+    changeStops(next);
   };
 
   // A rough check before trains exist: does the pub time fit the day?
@@ -129,11 +153,25 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
   }
 
   const start = draft.startCrs ? findStation(draft.startCrs) : undefined;
+  const legs = tourLegs(start ? { crs: start.crs, stationName: start.name } : null, draft.stops);
 
   return (
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="light" />
       <Header title={draft.id ? draft.name || "Your tour" : "New tour"} sub={locked ? "This tour has happened 🍻" : "Build your crawl"} onBack={back} />
+      <View style={styles.tabs}>
+        {(
+          [
+            ["stops", "1 · Stops"],
+            ["trains", "2 · Trains"],
+            ["share", "3 · People"],
+          ] as const
+        ).map(([k, label]) => (
+          <Pressable key={k} onPress={() => setPage(k)} style={[styles.tab, page === k && styles.tabOn]}>
+            <Text style={[styles.tabText, page === k && styles.tabTextOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
       <ScrollView contentContainerStyle={ui.body} keyboardShouldPersistTaps="handled">
         {locked && (
           <View style={styles.banner}>
@@ -141,6 +179,8 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
           </View>
         )}
 
+        {page === "stops" && (
+          <>
         <Section title="Name">
           <TextInput
             value={draft.name}
@@ -230,7 +270,7 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
                   onPress={() =>
                     Alert.alert("Remove this pub?", s.pubName, [
                       { text: "Cancel", style: "cancel" },
-                      { text: "Remove", style: "destructive", onPress: () => update({ stops: draft.stops.filter((x) => x.key !== s.key) }) },
+                      { text: "Remove", style: "destructive", onPress: () => changeStops(draft.stops.filter((x) => x.key !== s.key)) },
                     ])
                   }
                   hitSlop={6}
@@ -256,50 +296,17 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
           </View>
         )}
 
-        <Section title="Trains">
-          <View style={[ui.card, styles.soon]}>
-            <Text style={styles.value}>🚆 Coming next</Text>
-            <Text style={[ui.hint, { marginTop: 4 }]}>
-              Once the timetable data is connected, the best trains between your pubs will be picked for the day, and you can swap any of
-              them.
-            </Text>
-          </View>
-        </Section>
-
-        {draft.id && people && (
-          <Section title="Who's coming">
-            <View style={ui.card}>
-              <Text style={styles.value}>
-                👥 {people.total} {people.total === 1 ? "person has" : "people have"} joined{locked ? "" : " so far"}
-              </Text>
-              <Text style={[ui.hint, { marginTop: 4 }]}>
-                {people.with_account} with an account · the rest joined with the code. (Including you.)
-              </Text>
-            </View>
-          </Section>
+          </>
         )}
 
-        {draft.id && (draft.shareCode || draft.adminCode) && (
-          <Section title="Codes">
-            <View style={ui.card}>
-              {draft.shareCode && (
-                <View style={styles.rowBetween}>
-                  <Text style={styles.value}>Group code: {draft.shareCode}</Text>
-                  <Pressable
-                    hitSlop={8}
-                    onPress={() => Share.share({ message: `Join "${draft.name}" on ${prettyDate(draft.date)} 🍺🚆\nTour code: ${draft.shareCode}` })}
-                  >
-                    <Text style={styles.change}>Share</Text>
-                  </Pressable>
-                </View>
-              )}
-              {draft.adminCode && <Text style={[ui.muted, { marginTop: 6 }]}>Admin code: {draft.adminCode} (keep this one to yourself)</Text>}
-            </View>
-          </Section>
+        {page === "trains" && <TrainsPage legs={legs} draft={draft} />}
+
+        {page === "share" && (
+          <SharePage draft={draft} people={people} organisers={organisers} />
         )}
 
         {!locked && <Button label={draft.id ? "Save changes" : "Save tour"} onPress={save} busy={saving} disabled={!dirty && !!draft.id} />}
-        {!locked && draft.id && <Button label="Delete this tour" kind="danger" onPress={remove} />}
+        {!locked && draft.id && draft.isOwner && page === "stops" && <Button label="Delete this tour" kind="danger" onPress={remove} />}
       </ScrollView>
 
       {picking && (
@@ -308,7 +315,7 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
           stations={stations}
           onClose={() => setPicking(null)}
           onPick={(st) => {
-            if (picking === "start") update({ startCrs: st.crs });
+            if (picking === "start") changeStops(draft.stops, st.crs);
             else setPubFor(st);
             setPicking(null);
           }}
@@ -330,8 +337,7 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
           onClose={() => setPubFor(null)}
           onChanged={() => {}}
           onPick={(p) =>
-            update({
-              stops: [
+            changeStops([
                 ...draft.stops,
                 {
                   key: newKey(),
@@ -347,8 +353,7 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
                   walkTo: p.walkTo,
                   stay: 60,
                 },
-              ],
-            })
+              ])
           }
         />
       )}
@@ -365,6 +370,130 @@ export function TourEditor({ id, onBack }: { id: string | null; onBack: () => vo
         />
       )}
     </KeyboardAvoidingView>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function TrainsPage({ legs, draft }: { legs: Leg[]; draft: Draft }) {
+  if (!draft.startCrs || draft.stops.length === 0) {
+    return <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>Add your start and some pubs first (page 1), then the journeys show here.</Text>;
+  }
+  const trains = legs.filter((l) => l.kind === "train").length;
+  return (
+    <>
+      <Text style={ui.hint}>
+        {trains} {trains === 1 ? "train" : "trains"} on {prettyDate(draft.date)}, including the trip home. If you change the order of
+        the stops later, any journey that changes will need its train choosing again.
+      </Text>
+      {legs.map((l) => {
+        const t = draft.trains[l.key];
+        return (
+          <View key={l.key} style={[ui.card, l.home && styles.homeCard]}>
+            {l.kind === "walk" ? (
+              <Text style={styles.value}>
+                🚶 Walk: {l.fromPub} → {l.toPub}
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.value}>
+                  {l.home ? "🏠 Home: " : "🚆 "}
+                  {l.fromName} → {l.toName}
+                </Text>
+                <Text style={[ui.muted, { marginTop: 2 }]}>
+                  {l.home
+                    ? `After ${l.fromPub ?? "the last pub"}, around your finish time (${draft.finishBy})`
+                    : l.fromPub
+                      ? `After ${l.fromPub}`
+                      : `From the start, from ${draft.startTime}`}
+                </Text>
+                <Text style={[styles.trainStatus, t && styles.trainChosen]}>
+                  {t ? `Train ${t.dep} → ${t.arr}` : "Train: to be chosen"}
+                </Text>
+              </>
+            )}
+          </View>
+        );
+      })}
+      <View style={[ui.card, styles.soon]}>
+        <Text style={styles.value}>🚆 Timetable coming next</Text>
+        <Text style={[ui.hint, { marginTop: 4 }]}>
+          Once the timetable data is connected, the best train for each journey will be picked for the day, and you can swap any of them.
+        </Text>
+      </View>
+    </>
+  );
+}
+
+function SharePage({
+  draft,
+  people,
+  organisers,
+}: {
+  draft: Draft;
+  people: { total: number; with_account: number } | null;
+  organisers: Organiser[];
+}) {
+  if (!draft.id) {
+    return <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>Save the tour first, then you can share it.</Text>;
+  }
+  const invite = (kind: "group" | "organiser") =>
+    Share.share({
+      message:
+        kind === "group"
+          ? `Join "${draft.name}" on ${prettyDate(draft.date)} 🍺🚆\nTour code: ${draft.shareCode}`
+          : `Help me organise "${draft.name}" 🍺🚆\nSign in to the app, then enter this organiser code: ${draft.adminCode}`,
+    });
+  return (
+    <>
+      <Section title="Group code" hint="For everyone coming. No account needed.">
+        <View style={[ui.card, styles.rowBetween]}>
+          <Text selectable style={styles.code}>
+            {draft.shareCode}
+          </Text>
+          <Button label="Share / copy" kind="green" onPress={() => invite("group")} />
+        </View>
+      </Section>
+
+      {people && (
+        <Section title="Who's coming">
+          <View style={ui.card}>
+            <Text style={styles.value}>
+              👥 {people.total} {people.total === 1 ? "person has" : "people have"} joined
+            </Text>
+            <Text style={[ui.hint, { marginTop: 4 }]}>
+              {people.with_account} with an account · the rest joined with the code. (Including you.)
+            </Text>
+          </View>
+        </Section>
+      )}
+
+      <Section title={`Organisers (${organisers.length})`}>
+        <View style={ui.card}>
+          {organisers.map((o, i) => (
+            <Text key={i} style={[styles.value, { marginBottom: 4 }]}>
+              {o.is_owner ? "👑 " : "🤝 "}
+              {o.email}
+              {o.is_you ? " (you)" : ""}
+            </Text>
+          ))}
+        </View>
+      </Section>
+
+      {draft.adminCode && (
+        <Section
+          title="Add a co-organiser"
+          hint="They can change the tour and tick pubs off on the day. They'll need to sign in to an account before using this code, so you can see who's helping."
+        >
+          <View style={[ui.card, styles.rowBetween]}>
+            <Text selectable style={[styles.code, { color: C.muted }]}>
+              {draft.adminCode}
+            </Text>
+            <Button label="Invite" kind="ghost" onPress={() => invite("organiser")} />
+          </View>
+        </Section>
+      )}
+    </>
   );
 }
 
@@ -470,6 +599,15 @@ function CalendarSheet(props: { value: string; min: string; onPick: (d: string) 
 
 const styles = StyleSheet.create({
   banner: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
+  tabs: { flexDirection: "row", backgroundColor: C.redDark, paddingHorizontal: 10, paddingBottom: 8, gap: 6 },
+  tab: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center" },
+  tabOn: { backgroundColor: C.bg },
+  tabText: { color: "#F6D7D7", fontWeight: "800" },
+  tabTextOn: { color: C.red },
+  homeCard: { borderWidth: 2, borderColor: C.gold },
+  trainStatus: { marginTop: 8, color: C.amber, fontWeight: "700" },
+  trainChosen: { color: C.green },
+  code: { fontSize: 22, fontWeight: "900", letterSpacing: 2, color: C.ink, ...ui.tabular },
   bannerText: { color: C.ink },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   value: { color: C.ink, fontWeight: "700", fontSize: 15, flexShrink: 1 },
