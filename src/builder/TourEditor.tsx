@@ -257,10 +257,34 @@ export function TourEditor({
         </Section>
 
         <Section title="Start and finish">
-          <Pressable disabled={locked} onPress={() => setPicking("start")} style={[ui.card, styles.rowBetween]}>
-            <Text style={styles.value}>{start ? `🚉 Start at ${start.name}` : "🚉 Choose the starting station"}</Text>
-            {!locked && <Text style={styles.change}>{start ? "Change" : "Choose"}</Text>}
-          </Pressable>
+          <View style={styles.places}>
+            <Pressable disabled={locked} onPress={() => setPicking("start")} style={[ui.card, styles.place]}>
+              <Text style={styles.placeLabel}>🚉 Start</Text>
+              <Text style={[styles.placeName, !start && styles.placeEmpty]} numberOfLines={2}>
+                {start ? start.name : "Choose a station"}
+              </Text>
+              {!locked && <Text style={styles.change}>{start ? "Change" : "Choose"}</Text>}
+            </Pressable>
+            <View style={[ui.card, styles.place]}>
+              <Text style={styles.placeLabel}>🏁 Finish</Text>
+              <Pressable disabled={locked || !finish} onPress={() => setPicking("finish")}>
+                <Text style={[styles.placeName, !finish && styles.placeEmpty]} numberOfLines={2}>
+                  {finish ? finish.name : "Back at the start"}
+                </Text>
+              </Pressable>
+              <Pressable
+                disabled={locked}
+                onPress={() => (draft.endCrs ? changeStops(draft.stops, draft.startCrs, null) : setPicking("finish"))}
+                style={styles.tickRow}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: !!draft.endCrs }}
+                hitSlop={6}
+              >
+                <View style={[styles.box, draft.endCrs && styles.boxOn]}>{draft.endCrs && <Text style={styles.boxTick}>✓</Text>}</View>
+                <Text style={styles.tickText}>Somewhere different</Text>
+              </Pressable>
+            </View>
+          </View>
           <Stepper
             label="Start from"
             value={draft.startTime}
@@ -268,22 +292,6 @@ export function TourEditor({
             onMinus={() => update({ startTime: toHHMM((toMin(draft.startTime) + 1440 - 15) % 1440) })}
             onPlus={() => update({ startTime: toHHMM((toMin(draft.startTime) + 15) % 1440) })}
           />
-          <Pressable
-            disabled={locked}
-            onPress={() => (draft.endCrs ? changeStops(draft.stops, draft.startCrs, null) : setPicking("finish"))}
-            style={styles.tickRow}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: !!draft.endCrs }}
-          >
-            <View style={[styles.box, draft.endCrs && styles.boxOn]}>{draft.endCrs && <Text style={styles.boxTick}>✓</Text>}</View>
-            <Text style={styles.tickText}>Finish somewhere different</Text>
-          </Pressable>
-          {finish && (
-            <Pressable disabled={locked} onPress={() => setPicking("finish")} style={[ui.card, styles.rowBetween]}>
-              <Text style={styles.value}>🏁 Finish at {finish.name}</Text>
-              {!locked && <Text style={styles.change}>Change</Text>}
-            </Pressable>
-          )}
           <Stepper
             label="Finish by"
             value={draft.finishBy}
@@ -683,7 +691,12 @@ const styles = StyleSheet.create({
   tabText: { color: "#F6D7D7", fontWeight: "800" },
   tabTextOn: { color: C.red },
   homeCard: { borderWidth: 2, borderColor: C.gold },
-  tickRow: { flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 2, paddingHorizontal: 4, alignSelf: "flex-start" },
+  tickRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  places: { flexDirection: "row", gap: 10 },
+  place: { flex: 1, gap: 4 },
+  placeLabel: { color: C.muted, fontSize: 12, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.5 },
+  placeName: { color: C.ink, fontWeight: "800", fontSize: 16 },
+  placeEmpty: { color: C.muted, fontWeight: "600" },
   box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
   boxOn: { backgroundColor: C.green, borderColor: C.green },
   boxTick: { color: "#fff", fontWeight: "900", fontSize: 10, lineHeight: 12 },
