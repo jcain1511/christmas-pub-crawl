@@ -22,12 +22,16 @@ create policy profiles_own_update on public.profiles for update to authenticated
 -- New email accounts get a profile automatically (consent comes from sign-up).
 create or replace function public.create_profile()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare v_opt boolean := coalesce((new.raw_user_meta_data ->> 'marketing_opt_in')::boolean, false);
+declare v_opt boolean;
 begin
   if coalesce(new.is_anonymous, false) or new.email is null then return new; end if;
+  v_opt := coalesce(new.raw_user_meta_data ->> 'marketing_opt_in', 'false') = 'true';
   insert into profiles (user_id, email, marketing_opt_in, marketing_opt_in_at)
   values (new.id, new.email, v_opt, case when v_opt then now() end)
   on conflict (user_id) do nothing;
+  return new;
+exception when others then
+  -- Never let this stop anyone signing in (including code-only sign-ins on tour day).
   return new;
 end $$;
 drop trigger if exists auth_user_profile on auth.users;
@@ -67,6 +71,9 @@ begin
   values (new.crawl_id, new.user_id, new.role, new.joined_at)
   on conflict (crawl_id, user_id) do update set role = excluded.role, hidden = false;
   return new;
+exception when others then
+  -- Counting must never stop anyone joining or leaving a tour.
+  return coalesce(new, old);
 end $$;
 drop trigger if exists members_attendance on public.crawl_members;
 create trigger members_attendance after insert or update of role or delete on public.crawl_members
