@@ -550,10 +550,10 @@ export function TourScreen({
                   })
                 }
                 hitSlop={8}
-                style={[styles.cog, styles.shareBtn]}
+                style={[styles.cog, styles.headerShareBtn]}
                 accessibilityLabel="Share the tour code"
               >
-                <Text style={styles.shareText}>Share</Text>
+                <Text style={styles.headerShareText}>Share</Text>
               </Pressable>
             ) : null}
             {isAdmin && (
@@ -1180,8 +1180,8 @@ const styles = StyleSheet.create({
   cogOpen: { backgroundColor: C.green },
   cogText: { fontSize: 20 },
   headerButtons: { flexDirection: "row", alignItems: "center", gap: 8 },
-  shareBtn: { width: undefined, paddingHorizontal: 14 },
-  shareText: { color: "#fff", fontWeight: "800", fontSize: 14 },
+  headerShareBtn: { width: undefined, paddingHorizontal: 14 },
+  headerShareText: { color: "#fff", fontWeight: "800", fontSize: 14 },
   backBtn: { alignSelf: "center", backgroundColor: C.card, borderRadius: 22, paddingHorizontal: 22, paddingVertical: 11, marginTop: 8, borderWidth: 1.5, borderColor: C.line },
   backBtnText: { color: C.ink, fontWeight: "800", fontSize: 15 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14 },
