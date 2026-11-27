@@ -345,7 +345,7 @@ export function TourEditor({
                     {i + 1}. {s.pubName}
                   </Text>
                   <Text style={ui.muted}>
-                    🚉 {s.stationName} · 🚶 {mins(s.walkFrom)} there, {mins(s.walkTo)} back
+                    🚉 {s.stationName} station
                   </Text>
                 </View>
                 {!locked && !s.doneAt && (
@@ -359,7 +359,21 @@ export function TourEditor({
                   </View>
                 )}
               </View>
-              <View style={{ marginTop: 8 }}>
+              <View style={{ marginTop: 8, gap: 6 }}>
+                <Stepper
+                  label="🚶 From the station"
+                  value={mins(s.walkFrom)}
+                  disabled={locked || !!s.doneAt}
+                  onMinus={() => updateStop(s.key, { walkFrom: Math.max(1, s.walkFrom - 1) })}
+                  onPlus={() => updateStop(s.key, { walkFrom: Math.min(60, s.walkFrom + 1) })}
+                />
+                <Stepper
+                  label="🚶 Back to the station"
+                  value={mins(s.walkTo)}
+                  disabled={locked || !!s.doneAt}
+                  onMinus={() => updateStop(s.key, { walkTo: Math.max(1, s.walkTo - 1) })}
+                  onPlus={() => updateStop(s.key, { walkTo: Math.min(60, s.walkTo + 1) })}
+                />
                 <Stepper
                   label="🍺 Time in the pub"
                   value={duration(s.stay)}

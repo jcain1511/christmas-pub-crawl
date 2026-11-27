@@ -158,8 +158,13 @@ export function planTour(args: {
       chosen: isChosen,
       readyAt,
       tooEarly: !!train && train.dep < earliest,
-      // Makeable, but means less time in the pub than planned.
-      cutShort: !!train && fromStop && train.dep >= earliest && train.dep < readyAt ? fromStop.stay : null,
+      // Makeable, but well under the time planned in the pub (the plan is a
+      // guide: within 10 minutes either way is fine).
+      cutShort:
+        !!train && fromStop && arriveAtPub != null && train.dep >= earliest &&
+        train.dep - buffer - fromStop.walkTo - arriveAtPub < fromStop.stay - 10
+          ? fromStop.stay
+          : null,
       late: leg.home && !!train && train.dep > finish,
     });
 

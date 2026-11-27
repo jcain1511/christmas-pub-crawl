@@ -48,6 +48,12 @@ describe("planTour", () => {
     expect(p.legs[1].cutShort).toBe(60);
   });
 
+  it("doesn't fuss when a pub stop is within 10 minutes of the plan", () => {
+    // Opera House 12:05; leaving for a 13:12 train means 13:02 → 57 mins against a planned hour.
+    const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: { "TBW>RYE": { dep: "13:12", arr: "14:12" } }, options: { ...options, "TBW>RYE": [t("13:12", "14:12")] } });
+    expect(p.legs[1].cutShort).toBeNull();
+  });
+
   it("flags a chosen train you couldn't possibly make", () => {
     const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: { "TBW>RYE": { dep: "12:10", arr: "13:10" } }, options: { ...options, "TBW>RYE": [t("12:10", "13:10"), ...options["TBW>RYE"]] } });
     expect(p.legs[1].tooEarly).toBe(true);
