@@ -5,7 +5,7 @@ import { C } from "../theme";
 import { timetableStatus, trainsBetween, trainStops, type Draft, type DraftStop, type Pickup } from "./builderApi";
 import { findStation } from "./regionStations";
 import type { ChosenTrain, Leg } from "./legs";
-import { TRAIN_WINDOW_DAYS, hhmm, planTour, trainsOpenOn, type PlannedLeg, type TrainOption } from "./planner";
+import { MIN_PUB_MINUTES, TRAIN_WINDOW_DAYS, hhmm, planTour, trainsOpenOn, type PlannedLeg, type TrainOption } from "./planner";
 import { Button, ui } from "./ui";
 
 /**
@@ -460,7 +460,7 @@ function SwapSheet(props: {
           {shown.map((t) => {
             const pubTime = arrivedAt != null ? t.dep - buffer - walkTo - arrivedAt : null;
             const nextTime = toPub ? (nextLeave != null ? nextLeave - (t.arr + walkFrom) : null) : undefined;
-            const cant = t.dep < planned.readyAt && !planned.leg.fromPub ? true : pubTime != null && pubTime < 0;
+            const cant = t.dep < planned.readyAt && !planned.leg.fromPub ? true : pubTime != null && pubTime < MIN_PUB_MINUTES;
             const current = planned.train && t.dep === planned.train.dep;
             return (
               <Pressable

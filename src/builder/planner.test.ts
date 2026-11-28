@@ -66,6 +66,19 @@ describe("planTour", () => {
   });
 });
 
+describe("as close to the planned pub time as possible", () => {
+  it("can pick a train a little early if that's closer to the plan", () => {
+    // Opera House 12:05, planned 1h; trains giving 50 mins (13:10) or 1h 25m (13:40): 50 mins is closer.
+    const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: {}, options: { ...options, "TBW>RYE": [t("13:10", "14:10"), t("13:40", "14:40")] } });
+    expect(hhmm(p.legs[1].train!.dep)).toBe("13:10");
+  });
+  it("never less than 10 minutes in a pub", () => {
+    // Only trains giving 5 mins (12:20) or 2h (14:15): it must take the later one.
+    const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: {}, options: { ...options, "TBW>RYE": [t("12:20", "13:20"), t("14:15", "15:15")] } });
+    expect(hhmm(p.legs[1].train!.dep)).toBe("14:15");
+  });
+});
+
 describe("walkBetween", () => {
   it("uses the pubs' positions", () => {
     // ~500 m apart → 500 × 1.3 / 80 ≈ 8 mins

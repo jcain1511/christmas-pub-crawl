@@ -396,13 +396,16 @@ export function TourEditor({
                     <Text style={styles.change}>Trains ›</Text>
                   </Pressable>
                 ) : (
-                  <Stepper
-                    label="🍺 Time in the pub"
-                    value={duration(s.stay)}
-                    disabled={locked || !!s.doneAt}
-                    onMinus={() => updateStop(s.key, { stay: Math.max(10, s.stay - 10) })}
-                    onPlus={() => updateStop(s.key, { stay: Math.min(240, s.stay + 10) })}
-                  />
+                  <>
+                    <Stepper
+                      label="🍺 Time in the pub"
+                      value={duration(s.stay)}
+                      disabled={locked || !!s.doneAt}
+                      onMinus={() => updateStop(s.key, { stay: Math.max(10, s.stay - 10) })}
+                      onPlus={() => updateStop(s.key, { stay: Math.min(240, s.stay + 10) })}
+                    />
+                    <Text style={styles.stayNote}>The trains will get you as close to this as they can, and never less than 10 mins.</Text>
+                  </>
                 )}
               </View>
               )}
@@ -792,6 +795,7 @@ const styles = StyleSheet.create({
   homeCard: { borderWidth: 2, borderColor: C.gold },
   doneTag: { color: C.green, fontWeight: "800", marginTop: 8, textAlign: "right" },
   doneCard: { opacity: 0.55 },
+  stayNote: { color: C.muted, fontSize: 12, marginTop: -2, paddingHorizontal: 4 },
   setByTrains: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 12 },
   setByTrainsText: { flex: 1, color: C.muted, fontWeight: "600" },
   tickRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },

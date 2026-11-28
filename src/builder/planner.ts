@@ -71,6 +71,9 @@ export interface TourPlan {
   homeBy: number | null; // back at the start station
 }
 
+/** Never plan less than this in a pub. */
+export const MIN_PUB_MINUTES = 10;
+
 /** Trains can be chosen from this many days before the tour (the timetable we keep). */
 export const TRAIN_WINDOW_DAYS = 28;
 
@@ -142,6 +145,15 @@ export function planTour(args: {
     } else if (leg.home) {
       const byFinish = list.filter((t) => t.dep >= readyAt && t.dep <= finish);
       train = byFinish[byFinish.length - 1] ?? list.find((t) => t.dep >= readyAt) ?? null;
+    } else if (fromStop && arriveAtPub != null) {
+      // From a pub: the train that makes the time there closest to the plan,
+      // and never less than the minimum.
+      const pubTimeFor = (t: TrainOption) => t.dep - buffer - fromStop.walkTo - arriveAtPub!;
+      const ok = list.filter((t) => pubTimeFor(t) >= MIN_PUB_MINUTES);
+      train = ok.reduce<TrainOption | null>(
+        (best, t) => (!best || Math.abs(pubTimeFor(t) - fromStop.stay) < Math.abs(pubTimeFor(best) - fromStop.stay) ? t : best),
+        null
+      );
     } else {
       train = list.find((t) => t.dep >= readyAt) ?? null;
     }
@@ -151,7 +163,7 @@ export function planTour(args: {
     if (fromStop) closeStop(fromStop.key, arriveAtPub, leavePub);
     // The earliest you could possibly catch a train: straight out of the pub
     // (or, from the start, just after the start time with the buffer earlier).
-    const earliest = fromStop ? (arriveAtPub ?? at) + fromStop.walkTo + buffer : start;
+    const earliest = fromStop ? (arriveAtPub ?? at) + MIN_PUB_MINUTES + fromStop.walkTo + buffer : start;
     planned.push({
       leg,
       train,
