@@ -39,4 +39,8 @@ jobs:
       - name: Publish the update
         env:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message || 'Manual update' }}
-        run: eas update --channel production --message "$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)" --non-interactive
+        # Live builds and builder test builds (TestFlight, Play test) get the same update.
+        run: |
+          MSG="$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)"
+          eas update --channel production --message "$MSG" --non-interactive
+          eas update --channel builder --message "$MSG" --non-interactive
