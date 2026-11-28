@@ -425,3 +425,16 @@ export async function trainStops(from: string, to: string, date: string, depMin:
   if (error) return [];
   return ((data ?? []) as { crs: string; dep_min: number }[]).map((r) => ({ crs: r.crs.trim(), dep: r.dep_min }));
 }
+
+/** Testers (set in the database) can make daily test copies of a tour. */
+export async function amTester(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("am_tester");
+  return !error && data === true;
+}
+
+/** A copy of this tour that moves to today every night (ticks and train changes reset). */
+export async function makeDailyTest(id: string): Promise<string> {
+  const { data, error } = await supabase.rpc("make_daily_test", { p_crawl: id });
+  if (error || !data) throw new Error("Couldn't make the test copy. Try again.");
+  return data as string;
+}

@@ -366,6 +366,36 @@ export function TourScreen({
     }
   };
 
+  /**
+   * Organisers mark a pub done once it's time to leave (any time on test
+   * tours). It's confirmed first and can't be undone, so the day keeps moving.
+   */
+  const tickFor = (i: number): { state: "done" | "open" | "closed" | "none"; note?: string } => {
+    const node = plan?.nodes[i];
+    if (!node || !schedule) return { state: "none" };
+    if (done[node.id]) return { state: "done" };
+    if (!isAdmin) return { state: "none" };
+    if (data?.crawl.is_test) return { state: "open" };
+    if (nowOnTourDay == null) return { state: "closed", note: "Mark pubs done on the day" };
+    if (nowOnTourDay === Infinity) return { state: "none" };
+    const t = schedule.nodes[i];
+    const opensAt = t.leave ?? t.arrive;
+    if (opensAt != null && nowOnTourDay < opensAt) return { state: "closed", note: `You can mark this done from ${formatHHMM(opensAt)}` };
+    return { state: "open" };
+  };
+
+  const confirmDone = (nodeId: string, name: string) =>
+    Alert.alert(`Done at ${name}?`, "Everyone will see it ticked off and head for the next stop. This can't be undone.", [
+      { text: "Not yet", style: "cancel" },
+      {
+        text: "Mark as done",
+        onPress: async () => {
+          await toggleDone(nodeId);
+          setCelebrate([name.startsWith("Pub to choose") ? "This pub" : name]);
+        },
+      },
+    ]);
+
   const changeBuffer = async (value: number) => {
     const v = Math.max(0, Math.min(20, value));
     setPendingBuffer(v);
@@ -737,6 +767,10 @@ export function TourScreen({
                   done={!!done[node.id]}
                   isNext={node.id === nextId}
                   canTick={isAdmin}
+                  tick={tickFor(i)}
+                  onMarkDone={() => confirmDone(node.id, node.name)}
+                  // Test tours only: un-tick to try again.
+                  onUndo={data.crawl.is_test ? () => toggleDone(node.id) : undefined}
                   onToggle={() => toggleDone(node.id)}
                   onChoosePub={isAdmin && !done[node.id] ? () => setPickingPub(i) : undefined}
                 />
@@ -858,10 +892,13 @@ function StopCard(props: {
   done: boolean;
   isNext: boolean;
   canTick: boolean;
+  tick: { state: "done" | "open" | "closed" | "none"; note?: string };
+  onMarkDone: () => void;
+  onUndo?: () => void;
   onToggle: () => void;
   onChoosePub?: () => void;
 }) {
-  const { node, timing, plannedTiming, inbound, outbound, prevNode, nextNode, names, done, isNext, canTick, onToggle, onChoosePub } = props;
+  const { node, timing, plannedTiming, inbound, outbound, prevNode, nextNode, names, done, isNext, tick, onMarkDone, onUndo, onChoosePub } = props;
   const arrivalMoved = timing.arrive != null && plannedTiming.arrive != null && timing.arrive !== plannedTiming.arrive;
   const leaveMoved = timing.leave != null && plannedTiming.leave != null && timing.leave !== plannedTiming.leave;
   const toChoose = !node.mapQuery;
@@ -903,17 +940,19 @@ function StopCard(props: {
             )}
           </View>
         )}
-        {canTick && (
-          <Pressable
-            onPress={onToggle}
-            hitSlop={10}
-            style={[styles.tick, done && styles.tickOn]}
-            accessibilityLabel={done ? "Mark not done" : "Mark done"}
-          >
-            <Text style={[styles.tickMark, done && { color: "#fff" }]}>✓</Text>
+        {done && (
+          <Pressable disabled={!onUndo} onPress={onUndo} hitSlop={10} style={[styles.tick, styles.tickOn]} accessibilityLabel="Done">
+            <Text style={[styles.tickMark, { color: "#fff" }]}>✓</Text>
           </Pressable>
         )}
       </View>
+
+      {tick.state === "open" && (
+        <Pressable onPress={onMarkDone} style={({ pressed }) => [styles.markDone, pressed && { opacity: 0.8 }]}>
+          <Text style={styles.markDoneText}>✓  Mark as done</Text>
+        </Pressable>
+      )}
+      {tick.state === "closed" && tick.note && <Text style={styles.markDoneNote}>🔒 {tick.note}</Text>}
 
       {!done && (
         <>
@@ -1182,6 +1221,9 @@ const tabular = { fontVariant: ["tabular-nums" as const] };
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   endCard: { alignItems: "center", paddingVertical: 18 },
+  markDone: { backgroundColor: C.green, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 10 },
+  markDoneText: { color: "#fff", fontWeight: "900", fontSize: 16 },
+  markDoneNote: { color: C.muted, fontSize: 13, marginTop: 8 },
   centre: { alignItems: "center", justifyContent: "center", padding: 24 },
   loadText: { color: C.muted, marginTop: 14, fontSize: 16, textAlign: "center" },
   linkText: { color: C.muted, textDecorationLine: "underline" },

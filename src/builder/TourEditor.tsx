@@ -26,6 +26,8 @@ import {
   tourOrganisers,
   tourPeople,
   tourPeopleList,
+  amTester,
+  makeDailyTest,
   type Draft,
   type DraftStop,
   type Organiser,
@@ -79,10 +81,17 @@ export function TourEditor({
   const [organisers, setOrganisers] = useState<Organiser[]>([]);
   const [peopleList, setPeopleList] = useState<Person[]>([]);
   const [page, setPage] = useState<"stops" | "trains" | "share" | "preview">(initialPage);
+  const [tester, setTester] = useState(false);
+  useEffect(() => {
+    amTester().then(setTester);
+  }, []);
 
   useEffect(() => {
     if (!id) return;
-    loadDraft(id).then(setDraft, (e) => setLoadError(e instanceof Error ? e.message : "Couldn't open the tour."));
+    loadDraft(id).then((d) => {
+      setDraft(d);
+      if (d.date < londonToday()) setPage("preview");
+    }, (e) => setLoadError(e instanceof Error ? e.message : "Couldn't open the tour."));
     tourPeople(id).then(setPeople);
     tourOrganisers(id).then(setOrganisers);
     tourPeopleList(id).then(setPeopleList);
@@ -209,12 +218,14 @@ export function TourEditor({
       <Header title={draft.id ? draft.name || "Your tour" : "New tour"} sub={locked ? "This tour has happened 🍻" : "Build your crawl"} onBack={back} />
       <View style={styles.tabs}>
         {(
-          [
-            ["stops", "1 · Stops"],
-            ["trains", "2 · Trains"],
-            ["share", "3 · People"],
-            ["preview", "4 · Preview"],
-          ] as const
+          locked
+            ? ([["preview", "The day"]] as const)
+            : ([
+                ["stops", "1 · Stops"],
+                ["trains", "2 · Trains"],
+                ["share", "3 · People"],
+                ["preview", "4 · Preview"],
+              ] as const)
         ).map(([k, label]) => (
           <Pressable key={k} onPress={() => setPage(k)} style={[styles.tab, page === k && styles.tabOn]}>
             <Text style={[styles.tabText, page === k && styles.tabTextOn]}>{label}</Text>
@@ -341,7 +352,7 @@ export function TourEditor({
 
         <Section title={`Pubs (${draft.stops.length})`} hint="In the order you'll visit them.">
           {draft.stops.map((s, i) => (
-            <View key={s.key} style={ui.card}>
+            <View key={s.key} style={[ui.card, s.doneAt && styles.doneCard]}>
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.stopName}>
@@ -362,6 +373,7 @@ export function TourEditor({
                   </View>
                 )}
               </View>
+              {!s.doneAt && (
               <View style={{ marginTop: 8, gap: 6 }}>
                 <Stepper
                   label="🚶 From the station"
@@ -393,6 +405,7 @@ export function TourEditor({
                   />
                 )}
               </View>
+              )}
               {s.doneAt && <Text style={styles.doneTag}>✅ Done</Text>}
               {!locked && !s.doneAt && (
                 <Pressable
@@ -442,7 +455,28 @@ export function TourEditor({
         )}
 
         {page === "share" && (
-          <SharePage draft={draft} people={people} peopleList={peopleList} organisers={organisers} />
+          <>
+            <SharePage draft={draft} people={people} peopleList={peopleList} organisers={organisers} />
+            {tester && draft.id && draft.ready && (
+              <Section title="🧪 Testing (only you see this)">
+                <Button
+                  label="Make a daily test copy"
+                  kind="ghost"
+                  onPress={async () => {
+                    try {
+                      await makeDailyTest(draft.id!);
+                      Alert.alert(
+                        "Test copy made",
+                        `"${draft.name} (daily test)" is in My tours. It moves to today every night, with ticks and train changes reset, so you can test alerts daily.`
+                      );
+                    } catch (e) {
+                      Alert.alert("Not made", e instanceof Error ? e.message : "Try again.");
+                    }
+                  }}
+                />
+              </Section>
+            )}
+          </>
         )}
 
         {!locked && (page === "stops" || page === "trains") && (
@@ -757,6 +791,7 @@ const styles = StyleSheet.create({
   tabTextOn: { color: C.red },
   homeCard: { borderWidth: 2, borderColor: C.gold },
   doneTag: { color: C.green, fontWeight: "800", marginTop: 8, textAlign: "right" },
+  doneCard: { opacity: 0.55 },
   setByTrains: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 12 },
   setByTrainsText: { flex: 1, color: C.muted, fontWeight: "600" },
   tickRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
