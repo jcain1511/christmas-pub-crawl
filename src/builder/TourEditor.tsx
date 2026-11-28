@@ -199,6 +199,9 @@ export function TourEditor({
     draft.stops,
     finish ? { crs: finish.crs, stationName: finish.name } : null
   );
+  // Is the train out of this pub chosen? Then the trains decide the time there.
+  const trainOutChosen = (pubName: string) =>
+    legs.some((l) => l.kind === "train" && l.fromPub === pubName && !!draft.trains[l.key]);
 
   return (
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -374,13 +377,21 @@ export function TourEditor({
                   onMinus={() => updateStop(s.key, { walkTo: Math.max(1, s.walkTo - 1) })}
                   onPlus={() => updateStop(s.key, { walkTo: Math.min(60, s.walkTo + 1) })}
                 />
-                <Stepper
-                  label="🍺 Time in the pub"
-                  value={duration(s.stay)}
-                  disabled={locked || !!s.doneAt}
-                  onMinus={() => updateStop(s.key, { stay: Math.max(10, s.stay - 10) })}
-                  onPlus={() => updateStop(s.key, { stay: Math.min(240, s.stay + 10) })}
-                />
+                {trainOutChosen(s.pubName) ? (
+                  // Once the train out is chosen, that sets the time here.
+                  <Pressable onPress={() => setPage("trains")} style={styles.setByTrains}>
+                    <Text style={styles.setByTrainsText}>🍺 Time in the pub is set by the train you've chosen</Text>
+                    <Text style={styles.change}>Trains ›</Text>
+                  </Pressable>
+                ) : (
+                  <Stepper
+                    label="🍺 Time in the pub"
+                    value={duration(s.stay)}
+                    disabled={locked || !!s.doneAt}
+                    onMinus={() => updateStop(s.key, { stay: Math.max(10, s.stay - 10) })}
+                    onPlus={() => updateStop(s.key, { stay: Math.min(240, s.stay + 10) })}
+                  />
+                )}
               </View>
               {s.doneAt && <Text style={styles.doneTag}>✅ Done</Text>}
               {!locked && !s.doneAt && (
@@ -746,6 +757,8 @@ const styles = StyleSheet.create({
   tabTextOn: { color: C.red },
   homeCard: { borderWidth: 2, borderColor: C.gold },
   doneTag: { color: C.green, fontWeight: "800", marginTop: 8, textAlign: "right" },
+  setByTrains: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 12 },
+  setByTrainsText: { flex: 1, color: C.muted, fontWeight: "600" },
   tickRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
   places: { flexDirection: "row", gap: 10 },
   place: { flex: 1, gap: 4 },
