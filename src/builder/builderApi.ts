@@ -68,7 +68,7 @@ export async function createAccount(
   const { data, error } = await supabase.auth.signUp({
     email: clean,
     password,
-    options: { data: { marketing_opt_in: marketingOptIn, name: name.trim() } },
+    options: { data: { marketing_opt_in: marketingOptIn, name: name.trim(), confirmed_18_plus_at: new Date().toISOString() } },
   });
   if (error) {
     if (/registered|exists/i.test(error.message)) throw new Error("There's already an account with that email. Sign in instead.");

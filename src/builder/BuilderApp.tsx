@@ -251,7 +251,7 @@ function Landing(props: {
             kind="green"
             style={{ marginTop: 10 }}
           />
-          <Text style={[ui.hint, { textAlign: "center", marginTop: 8 }]}>No account needed.</Text>
+          <Text style={[ui.hint, { textAlign: "center", marginTop: 8 }]}>No account needed. For adults 18+.</Text>
         </View>
 
         <View style={[styles.card, { marginTop: 14 }]}>
@@ -277,13 +277,14 @@ function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [optIn, setOptIn] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
   const checks = passwordChecks(password);
   const strong = checks.every((c) => c.ok);
   const matches = password.length > 0 && password === confirm;
-  const canSubmit = mode === "signin" ? !!email.trim() && !!password : !!name.trim() && !!email.trim() && strong && matches;
+  const canSubmit = mode === "signin" ? !!email.trim() && !!password : !!name.trim() && !!email.trim() && strong && matches && adult;
 
   const submit = async () => {
     setBusy(true);
@@ -401,6 +402,10 @@ function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn
               style={[ui.input, confirm.length > 0 && !matches && { borderColor: C.red }]}
             />
             {confirm.length > 0 && !matches && <Text style={ui.error}>The two passwords don't match.</Text>}
+            <Pressable onPress={() => setAdult(!adult)} style={styles.optIn} accessibilityRole="checkbox" accessibilityState={{ checked: adult }}>
+              <View style={[styles.box, adult && styles.boxOn]}>{adult && <Text style={styles.boxTick}>✓</Text>}</View>
+              <Text style={styles.optInText}>I'm 18 or over. Chugalong is for adults, as tours are pub crawls.</Text>
+            </Pressable>
             <Pressable onPress={() => setOptIn(!optIn)} style={styles.optIn} accessibilityRole="checkbox" accessibilityState={{ checked: optIn }}>
               <View style={[styles.box, optIn && styles.boxOn]}>{optIn && <Text style={styles.boxTick}>✓</Text>}</View>
               <Text style={styles.optInText}>Email me about new routes and offers. You can unsubscribe any time.</Text>
