@@ -1,3 +1,4 @@
+import { DataCredits, LegalLinks } from "./Legal";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
@@ -804,6 +805,7 @@ export function TourScreen({
         })}
 
         <Text style={styles.footer}>🎄 Merry Christmas · drink responsibly · mind the gap 🎅</Text>
+        <DataCredits />
         {!preview && onBack && (
           <Pressable onPress={onBack} style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}>
             <Text style={styles.backBtnText}>‹  My tours</Text>
@@ -816,6 +818,7 @@ export function TourScreen({
             <Text style={styles.linkText}>Leave this tour</Text>
           </Pressable>
         )}
+        <LegalLinks />
       </ScrollView>
     </View>
   );

@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { AgreeLine, LegalLinks } from "../Legal";
 import { forgetJoined, joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
 import { C } from "../theme";
 import {
@@ -271,6 +272,7 @@ function Landing(props: {
             style={{ marginTop: 10 }}
           />
         </View>}
+        <LegalLinks light />
       </View>
     </KeyboardAvoidingView>
   );
@@ -424,6 +426,7 @@ function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn
             </Pressable>
           </>
         )}
+        {mode === "create" && <AgreeLine />}
         {error ? <Text style={ui.error}>{error}</Text> : null}
         <Button label={mode === "signin" ? "Sign in" : "Create account"} busy={busy} disabled={!canSubmit} onPress={submit} />
       </ScrollView>
@@ -724,6 +727,7 @@ function MyTours(props: {
         <Pressable onPress={deleteAccount} disabled={deleting || tours === null} hitSlop={8} style={styles.deleteAccount}>
           <Text style={styles.deleteAccountText}>{deleting ? "Deleting…" : "Delete my account"}</Text>
         </Pressable>
+        <LegalLinks />
       </ScrollView>
     </View>
   );
@@ -762,7 +766,7 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
   signOut: { color: "#F6D7D7", fontWeight: "700" },
   deleteAccount: { alignSelf: "center", marginTop: 36, marginBottom: 12, padding: 6 },
-  deleteAccountText: { color: C.muted, fontSize: 13, textDecorationLine: "underline" },
+  deleteAccountText: { color: C.red, fontSize: 14, fontWeight: "600", textDecorationLine: "underline" },
   tourName: { fontSize: 18, fontWeight: "800", color: C.ink },
   codes: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8 },
   codeChip: { backgroundColor: C.greenSoft, color: C.green, fontWeight: "800", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, overflow: "hidden", ...ui.tabular },
