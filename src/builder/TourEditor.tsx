@@ -523,12 +523,8 @@ export function TourEditor({
             locked={locked}
             dirty={dirty}
             doneStops={new Set(draft.stops.filter((x) => x.doneAt).map((x) => x.pubName))}
-            onTrains={(trains, stays) => {
-              update(
-                stays
-                  ? { trains, stops: draft.stops.map((x) => (stays[x.pubName] != null ? { ...x, stay: stays[x.pubName] } : x)) }
-                  : { trains },
-              );
+            onTrains={(trains) => {
+              update({ trains });
               setReverseNote(null);
             }}
             onPickups={(pickups) => update({ pickups })}

@@ -36,8 +36,7 @@ export function TrainsPage(props: {
   dirty: boolean;
   /** Pubs ticked off on the day: the trains to them have been and gone. */
   doneStops?: Set<string>;
-  /** stays: when picking a train out of a pub, that pub's time becomes what the train gives you. */
-  onTrains: (trains: Record<string, ChosenTrain>, stays?: Record<string, number>) => void;
+  onTrains: (trains: Record<string, ChosenTrain>) => void;
   onPickups: (pickups: Pickup[]) => void;
   onOpenTour?: () => void;
 }) {
@@ -234,9 +233,6 @@ export function TrainsPage(props: {
                           {isFinish && <Text style={[styles.badge, styles.badgeHome]}>{p.leg.toCrs === draft.startCrs ? "Home" : "Last train"}</Text>}
                         </View>
                         {p.tooEarly && <Text style={ui.error}>Leaves before you could get there. Pick a later one.</Text>}
-                        {p.cutShort != null && !p.tooEarly && (
-                          <Text style={styles.warnText}>Less time at {p.leg.fromPub} than the {duration(p.cutShort)} you planned. That's fine if you meant it.</Text>
-                        )}
                         {first === p && (
                           <Pickups
                             from={p.leg.fromCrs}
@@ -305,6 +301,7 @@ export function TrainsPage(props: {
           planned={swap}
           options={options[`${swap.leg.fromCrs}>${swap.leg.toCrs}`] ?? []}
           walkTo={swap.leg.fromPub ? (stopByPub.get(swap.leg.fromPub)?.walkTo ?? 0) : 0}
+          aim={swap.leg.fromPub ? (stopByPub.get(swap.leg.fromPub)?.stay ?? null) : null}
           walkFrom={swap.leg.toPub ? (stopByPub.get(swap.leg.toPub)?.walkFrom ?? 0) : 0}
           nextLeave={swap.leg.toPub ? (timesFor(swap.leg.toPub)?.leave ?? null) : null}
           buffer={draft.buffer}
@@ -314,12 +311,7 @@ export function TrainsPage(props: {
             const next = { ...draft.trains };
             if (t) next[swap.leg.key] = { dep: hhmm(t.dep), arr: hhmm(t.arr) };
             else delete next[swap.leg.key];
-            // The train out of a pub decides the time there, so the plan follows your choice.
-            const from = swap.leg.fromPub;
-            const arrived = from ? timesFor(from)?.arrive : null;
-            const walk = from ? (stopByPub.get(from)?.walkTo ?? 0) : 0;
-            const stays = t && from && arrived != null ? { [from]: Math.max(10, t.dep - draft.buffer - walk - arrived) } : undefined;
-            onTrains(next, stays);
+            onTrains(next);
             setSwap(null);
           }}
         />
@@ -449,6 +441,8 @@ function SwapSheet(props: {
   nextLeave: number | null;
   buffer: number;
   arrivedAt: number | null;
+  /** The time you were aiming for at the pub you're leaving. */
+  aim: number | null;
   onPick: (t: TrainOption | null) => void;
   onClose: () => void;
 }) {
@@ -504,6 +498,9 @@ function SwapSheet(props: {
                       {cant ? "Too soon" : `🍺 ${duration(pubTime)} at ${shortName(planned.leg.fromPub!)}`}
                     </Text>
                   )}
+                  {!cant && pubTime != null && props.aim != null && pubTime < props.aim - 10 && (
+                    <Text style={styles.underAim}>Less than your {duration(props.aim)} aim</Text>
+                  )}
                   {!cant && nextTime !== undefined && (
                     <Text style={[styles.pubTimeNext, nextTime != null && nextTime < 20 && { color: C.amber }]}>
                       {nextTime == null
@@ -530,6 +527,7 @@ const tabular = { fontVariant: ["tabular-nums" as const] };
 
 const styles = StyleSheet.create({
   walkNote: { color: C.muted, fontSize: 13, marginTop: 2 },
+  underAim: { color: C.amber, fontSize: 12, fontWeight: "700" },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   train: { backgroundColor: C.card, borderRadius: 14, padding: 14, marginVertical: 4, borderLeftWidth: 4, borderLeftColor: C.green },
   home: { borderLeftColor: C.gold },
