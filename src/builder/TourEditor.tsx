@@ -122,7 +122,13 @@ export function TourEditor({
       stops,
       endSt ? { crs: endSt.crs, stationName: endSt.name } : null
     );
-    const { kept, dropped } = keepValidTrains(draft!.trains, legs);
+    // Trains for going the other way are kept too (for reversing back).
+    const backLegs = tourLegs(
+      (endSt ?? startSt) ? { crs: (endSt ?? startSt)!.crs, stationName: (endSt ?? startSt)!.name } : null,
+      [...stops].reverse(),
+      endSt && startSt ? { crs: startSt.crs, stationName: startSt.name } : null
+    );
+    const { kept, dropped } = keepValidTrains(draft!.trains, [...legs, ...backLegs]);
     // A new start station means different stations along the way.
     const apply = () => update({ stops, startCrs, endCrs, trains: kept, pickups: startCrs === draft!.startCrs ? draft!.pickups : [] });
     if (!dropped) return apply();
@@ -137,10 +143,22 @@ export function TourEditor({
   };
   // Shown on the Trains page after reversing, until the trains are kept.
   const [reverseNote, setReverseNote] = useState<string | null>(null);
+  // The tour as it was before reversing (until saved), for "Cancel reversal".
+  const [preReverse, setPreReverse] = useState<{ draft: Draft; dirty: boolean } | null>(null);
+  const cancelReversal = () => {
+    if (!preReverse) return;
+    setDraft(preReverse.draft);
+    setDirty(preReverse.dirty);
+    setPreReverse(null);
+    setReverseNote(null);
+  };
 
   /** The tour the other way round (before it starts), optionally an hour later. */
   const reverse = () => {
+    // Reversing back before saving: that's just cancelling.
+    if (preReverse) return cancelReversal();
     const go = (laterBy: number) => {
+      setPreReverse({ draft: draft!, dirty });
       setDraft((d) => (d ? reverseDraft(d, laterBy) : d));
       setDirty(true);
       setReverseNote(
@@ -186,6 +204,9 @@ export function TourEditor({
       const saved = await saveDraft(draft);
       setDraft(saved);
       setDirty(false);
+      // Saved: the reversal is the tour now (reversing again brings back the old trains).
+      setPreReverse(null);
+      setReverseNote(null);
     } catch (e) {
       Alert.alert("Not saved", e instanceof Error ? e.message : "Try again.");
     } finally {
@@ -456,8 +477,9 @@ export function TourEditor({
           ))}
           {!locked && <Button label="＋  Add a pub" kind="ghost" onPress={() => setPicking("stop")} />}
           {!locked && !started && draft.stops.length >= 2 && (
-            <Pressable onPress={reverse} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 6 }}>
-              <Text style={styles.change}>🔄 Reverse the tour</Text>
+            <Pressable onPress={reverse} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 6, alignItems: "center" }}>
+              <Text style={styles.change}>{preReverse ? "↩︎ Cancel reversal" : "🔄 Reverse the tour"}</Text>
+              {!preReverse && <Text style={styles.reverseHint}>Trains going wrong? Do it the other way round.</Text>}
             </Pressable>
           )}
         </Section>
@@ -528,6 +550,9 @@ export function TourEditor({
 
         {!locked && (page === "stops" || page === "trains") && (
           <Button label={draft.id ? "Save changes" : "Save tour"} onPress={save} busy={saving} disabled={!dirty && !!draft.id} />
+        )}
+        {!locked && preReverse && (page === "stops" || page === "trains") && (
+          <Button label="↩︎  Cancel reversal" kind="ghost" onPress={cancelReversal} />
         )}
         {!locked && draft.id && draft.isOwner && page === "stops" && <Button label="Delete this tour" kind="danger" onPress={remove} />}
       </ScrollView>
@@ -839,6 +864,7 @@ const styles = StyleSheet.create({
   homeCard: { borderWidth: 2, borderColor: C.gold },
   doneTag: { color: C.green, fontWeight: "800", marginTop: 8, textAlign: "right" },
   doneCard: { opacity: 0.55 },
+  reverseHint: { color: C.muted, fontSize: 12, marginTop: 2 },
   stayNote: { color: C.muted, fontSize: 12, marginTop: -2, paddingHorizontal: 4 },
   setByTrains: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 12 },
   setByTrainsText: { flex: 1, color: C.muted, fontWeight: "600" },

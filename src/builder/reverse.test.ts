@@ -17,10 +17,16 @@ describe("reverseDraft", () => {
     expect(r.stops.map((s) => s.key)).toEqual(["c", "b", "a"]);
     expect(r.stops[0]).toMatchObject({ walkFrom: 3, walkTo: 7, stay: 60 });
   });
-  it("suggests trains afresh and clears the old pick-ups", () => {
+  it("keeps the chosen trains for going back, and clears the old pick-ups", () => {
     const r = reverseDraft(base);
-    expect(r.trains).toEqual({});
+    expect(r.trains).toEqual(base.trains);
     expect(r.pickups).toEqual([]);
+  });
+
+  it("reversing back gets the original trains", () => {
+    const back = reverseDraft(reverseDraft(base));
+    expect(back.stops.map((s) => s.key)).toEqual(["a", "b", "c"]);
+    expect(back.trains).toEqual(base.trains);
   });
   it("swaps start and finish when they differ, keeps a loop's start", () => {
     expect(reverseDraft(base).startCrs).toBe("AFK");
