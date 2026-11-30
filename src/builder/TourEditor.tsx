@@ -447,7 +447,7 @@ export function TourEditor({
                   hitSlop={6}
                   accessibilityRole="link"
                 >
-                  <Text style={styles.walkLinkText}>🗺️ Check the walk from {s.stationName} in Google Maps ›</Text>
+                  <Text style={styles.walkLinkText}>🗺️ Walking route: {s.stationName} station ↔ {s.pubName} ›</Text>
                 </Pressable>
                 {trainOutChosen(s.pubName) ? (
                   // Once the train out is chosen, that sets the time here.

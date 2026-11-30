@@ -408,11 +408,18 @@ export async function deleteTour(id: string): Promise<void> {
 /* ------------------------------------------------------------------ */
 
 /** Every train on a date from one station that stops at another. */
+/** Timetable place names carry railway notes, e.g. "Victoria (C) (Tps Indic. Only)" → "Victoria". */
+export function cleanDest(d: string | null): string | null {
+  if (!d) return d;
+  const out = d.replace(/\s*\((?:[A-Z]{1,2}|[^)]*\bTps\b[^)]*|[^)]*\bOnly\)?[^)]*)\)/gi, "").replace(/\s{2,}/g, " ").trim();
+  return out || d;
+}
+
 export async function trainsBetween(from: string, to: string, date: string): Promise<TrainOption[]> {
   const { data, error } = await supabase.rpc("trains_between", { p_from: from, p_to: to, p_date: date, p_after: 0, p_before: 1800 });
   if (error) throw new Error("Couldn't load the trains. Check your signal and try again.");
   type Row = { uid: string; dep_min: number; arr_min: number; minutes: number; dest: string | null; is_bus: boolean };
-  return ((data ?? []) as Row[]).map((r) => ({ uid: r.uid, dep: r.dep_min, arr: r.arr_min, minutes: r.minutes, dest: r.dest, isBus: r.is_bus }));
+  return ((data ?? []) as Row[]).map((r) => ({ uid: r.uid, dep: r.dep_min, arr: r.arr_min, minutes: r.minutes, dest: cleanDest(r.dest), isBus: r.is_bus }));
 }
 
 /** How far ahead the timetable goes. */

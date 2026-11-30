@@ -168,10 +168,6 @@ export function TrainsPage(props: {
           {/* A first pub at the starting station: no train to it, just the walk. */}
           {firstAtStart && (
             <>
-              <Walk
-                text={`${mins(firstAtStart.walkFrom)} walk from ${legs[0]?.fromName ?? ""} station`}
-                url={walkUrl(stationOf(legs[0]?.fromName ?? ""), placeOf(firstAtStart))}
-              />
               <Step
                 time={timesFor(firstAtStart.pubName)?.arrive != null ? hhmm(timesFor(firstAtStart.pubName)!.arrive!) : "–"}
                 dot="pub"
@@ -184,6 +180,7 @@ export function TrainsPage(props: {
                       : "🍺 Till the end"}
                   </Text>
                 )}
+                <Text style={styles.walkNote}>🚶 {mins(firstAtStart.walkFrom)} walk from {legs[0]?.fromName ?? ""} station</Text>
               </Step>
             </>
           )}
@@ -201,12 +198,6 @@ export function TrainsPage(props: {
                   />
                 ) : (
                   <>
-                    {fromStop && (
-                      <Walk
-                        text={`${mins(fromStop.walkTo)} walk to ${p.leg.fromName} station`}
-                        url={walkUrl(placeOf(fromStop), stationOf(p.leg.fromName))}
-                      />
-                    )}
                     <Step time={p.train ? hhmm(p.train.dep) : "–"} dot={isFinish ? "finish" : "train"}>
                       <Pressable
                         disabled={locked || taken(p.leg)}
@@ -259,12 +250,6 @@ export function TrainsPage(props: {
                         {p.late && <Text style={styles.warnText}>None by {draft.finishBy}, so this is the first after.</Text>}
                       </Pressable>
                     </Step>
-                    {toStop && (
-                      <Walk
-                        text={`${mins(toStop.walkFrom)} walk from ${p.leg.toName} station`}
-                        url={walkUrl(stationOf(p.leg.toName), placeOf(toStop))}
-                      />
-                    )}
                   </>
                 )}
                 {p.leg.toPub && (
@@ -275,6 +260,9 @@ export function TrainsPage(props: {
                           ? `🍺 ${duration(pubTimes.pubTime ?? 0)} here · leave ${hhmm(pubTimes.leave)}`
                           : "🍺 Till the end"}
                       </Text>
+                    )}
+                    {toStop && p.leg.kind !== "walk" && (
+                      <Text style={styles.walkNote}>🚶 {mins(toStop.walkFrom)} walk from {p.leg.toName} station</Text>
                     )}
                   </Step>
                 )}
@@ -535,6 +523,7 @@ function SwapSheet(props: {
 const tabular = { fontVariant: ["tabular-nums" as const] };
 
 const styles = StyleSheet.create({
+  walkNote: { color: C.muted, fontSize: 13, marginTop: 2 },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   train: { backgroundColor: C.card, borderRadius: 14, padding: 14, marginVertical: 4, borderLeftWidth: 4, borderLeftColor: C.green },
   home: { borderLeftColor: C.gold },
