@@ -28,6 +28,8 @@ import {
   signInWithPassword,
   signOutAccount,
   deleteMyAccount,
+  amTester,
+  BUILDER_OPEN,
   type Account,
   type TourSummary,
 } from "./builderApi";
@@ -231,6 +233,12 @@ function Landing(props: {
           <TextInput
             value={code}
             onChangeText={(t) => {
+              // Hidden way in to sign-in while the builder isn't public yet.
+              if (!BUILDER_OPEN && t.replace(/[^a-z]/gi, "").toUpperCase() === SIGN_IN_CODE) {
+                setCode("");
+                props.onSignIn();
+                return;
+              }
               setCode(t);
               setError(null);
             }}
@@ -254,15 +262,15 @@ function Landing(props: {
           <Text style={[ui.hint, { textAlign: "center", marginTop: 8 }]}>No account needed. For adults 18+.</Text>
         </View>
 
-        <View style={[styles.card, { marginTop: 14 }]}>
+        {(BUILDER_OPEN || props.account) && <View style={[styles.card, { marginTop: 14 }]}>
           <Text style={styles.cardTitle}>Organising one?</Text>
-          <Text style={ui.hint}>Sign in to build a tour, and see all your tours in one place.</Text>
+          <Text style={ui.hint}>{BUILDER_OPEN && !props.account ? "Sign in to build a tour, and see all your tours in one place." : "See all your tours in one place."}</Text>
           <Button
             label={props.account ? `My tours (${props.account.email})` : "Sign in"}
             onPress={props.onSignIn}
             style={{ marginTop: 10 }}
           />
-        </View>
+        </View>}
       </View>
     </KeyboardAvoidingView>
   );
@@ -271,6 +279,7 @@ function Landing(props: {
 /* ------------------------------------------------------------------ */
 
 function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn: (a: Account) => void; notice?: string }) {
+  const canCreate = BUILDER_OPEN || !!notice;
   const [mode, setMode] = useState<"signin" | "create">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -312,9 +321,9 @@ function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn
   return (
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="light" />
-      <Header title={mode === "signin" ? "Sign in" : "Create an account"} sub="To build tours and see My tours" onBack={onBack} />
+      <Header title={mode === "signin" ? "Sign in" : "Create an account"} sub={BUILDER_OPEN ? "To build tours and see My tours" : "For tour organisers"} onBack={onBack} />
       <ScrollView contentContainerStyle={ui.body} keyboardShouldPersistTaps="handled">
-        <View style={styles.tabs}>
+        {canCreate && <View style={styles.tabs}>
           {(["signin", "create"] as const).map((m) => (
             <Pressable
               key={m}
@@ -327,7 +336,10 @@ function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn
               <Text style={[styles.tabText, mode === m && styles.tabTextOn]}>{m === "signin" ? "Sign in" : "New account"}</Text>
             </Pressable>
           ))}
-        </View>
+        </View>}
+        {!canCreate && (
+          <Text style={ui.hint}>New accounts open soon. For now, sign-in is for tour organisers.</Text>
+        )}
         {notice && !checkEmail && (
           <View style={styles.notice}>
             <Text style={{ color: C.ink }}>🤝 {notice}</Text>
@@ -421,6 +433,9 @@ function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn
 
 /* ------------------------------------------------------------------ */
 
+/** Typed into the tour code box, opens sign-in (letters only, any case: "jodie-test" works). */
+const SIGN_IN_CODE = "JODIETEST";
+
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 
 function prettyDate(iso: string) {
@@ -437,6 +452,10 @@ function MyTours(props: {
   onDeleted: () => void;
 }) {
   const [deleting, setDeleting] = useState(false);
+  const [canBuild, setCanBuild] = useState(BUILDER_OPEN);
+  useEffect(() => {
+    if (!BUILDER_OPEN) amTester().then(setCanBuild);
+  }, []);
   const deleteAccount = () => {
     const owned = (tours ?? []).filter((t) => t.is_owner).length;
     Alert.alert(
@@ -606,7 +625,7 @@ function MyTours(props: {
           </View>
         ) : null}
         <View style={styles.twoButtons}>
-          <Button label="＋  Build a tour" onPress={() => props.onOpen(null)} kind="green" style={{ flex: 1 }} />
+          {canBuild && <Button label="＋  Build a tour" onPress={() => props.onOpen(null)} kind="green" style={{ flex: 1 }} />}
           <Button label="🎟  Join a tour" onPress={() => setJoinOpen((v) => !v)} kind="ghost" style={{ flex: 1 }} />
         </View>
         {joinOpen && (
@@ -699,7 +718,7 @@ function MyTours(props: {
         ))}
 
         {tours && tours.length === 0 ? (
-          <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>No tours yet. Build your first one above! 🍺</Text>
+          <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>{canBuild ? "No tours yet. Build your first one above! 🍺" : "No tours yet. Join one with a code above. 🍺"}</Text>
         ) : null}
 
         <Pressable onPress={deleteAccount} disabled={deleting || tours === null} hitSlop={8} style={styles.deleteAccount}>

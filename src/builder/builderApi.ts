@@ -439,6 +439,12 @@ export async function trainStops(from: string, to: string, date: string, depMin:
   return ((data ?? []) as { crs: string; dep_min: number }[]).map((r) => ({ crs: r.crs.trim(), dep: r.dep_min }));
 }
 
+/**
+ * Until the 12 Dec tour is done, only testers (Jodie) can build tours, and new accounts can only be
+ * made by organisers who've entered an organiser code. Set to true to open the builder to everyone.
+ */
+export const BUILDER_OPEN = false;
+
 /** Testers (set in the database) can make daily test copies of a tour. */
 export async function amTester(): Promise<boolean> {
   const { data, error } = await supabase.rpc("am_tester");
