@@ -36,6 +36,7 @@ import {
 import { keepValidTrains, tourLegs } from "./legs";
 import { TRAIN_WINDOW_DAYS, trainsOpenOn } from "./planner";
 import { TrainsPage } from "./TrainsPage";
+import { reverseDraft } from "./reverse";
 import { previewTourData } from "./tourRows";
 import { TourScreen } from "../TourScreen";
 import { REGIONS, REGION_STATIONS, findStation, type RegionStation } from "./regionStations";
@@ -134,6 +135,34 @@ export function TourEditor({
       ]
     );
   };
+  // Shown on the Trains page after reversing, until the trains are kept.
+  const [reverseNote, setReverseNote] = useState<string | null>(null);
+
+  /** The tour the other way round (before it starts), optionally an hour later. */
+  const reverse = () => {
+    const go = (laterBy: number) => {
+      setDraft((d) => (d ? reverseDraft(d, laterBy) : d));
+      setDirty(true);
+      setReverseNote(
+        laterBy
+          ? "Reversed and starting an hour later. Check the last few trains: if the last one home doesn't fit, shorten a stop or skip a pub. Then Keep these trains and Save."
+          : "Reversed! Check the trains below, then Keep these trains and Save. Nothing changes for the group until you save."
+      );
+      setPage("trains");
+    };
+    Alert.alert(
+      "Do the tour the other way round?",
+      "The pubs go in reverse order and the trains are picked again, as close to your planned times as possible." +
+        (draft!.pickups.length ? " Pick-ups along the way will be cleared." : "") +
+        " Nothing changes for the group until you save.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Reverse + start an hour later", onPress: () => go(60) },
+        { text: "Reverse", onPress: () => go(0) },
+      ]
+    );
+  };
+
   const moveStop = (i: number, by: -1 | 1) => {
     if (draft!.stops[i].doneAt || draft!.stops[i + by]?.doneAt) return;
     const next = [...draft!.stops];
@@ -426,6 +455,11 @@ export function TourEditor({
             </View>
           ))}
           {!locked && <Button label="＋  Add a pub" kind="ghost" onPress={() => setPicking("stop")} />}
+          {!locked && !started && draft.stops.length >= 2 && (
+            <Pressable onPress={reverse} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 6 }}>
+              <Text style={styles.change}>🔄 Reverse the tour</Text>
+            </Pressable>
+          )}
         </Section>
 
         {fit && draft.stops.length > 0 && (
@@ -445,16 +479,26 @@ export function TourEditor({
         )}
 
         {page === "trains" && (
+          <>
+          {reverseNote && (
+            <View style={styles.banner}>
+              <Text style={styles.bannerText}>🔄 {reverseNote}</Text>
+            </View>
+          )}
           <TrainsPage
             legs={legs}
             draft={draft}
             locked={locked}
             dirty={dirty}
             doneStops={new Set(draft.stops.filter((x) => x.doneAt).map((x) => x.pubName))}
-            onTrains={(trains) => update({ trains })}
+            onTrains={(trains) => {
+              update({ trains });
+              setReverseNote(null);
+            }}
             onPickups={(pickups) => update({ pickups })}
             onOpenTour={draft.id ? () => onOpenTour(draft.id!) : undefined}
           />
+          </>
         )}
 
         {page === "share" && (
