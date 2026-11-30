@@ -36,7 +36,8 @@ export function TrainsPage(props: {
   dirty: boolean;
   /** Pubs ticked off on the day: the trains to them have been and gone. */
   doneStops?: Set<string>;
-  onTrains: (trains: Record<string, ChosenTrain>) => void;
+  /** stays: when picking a train out of a pub, that pub's time becomes what the train gives you. */
+  onTrains: (trains: Record<string, ChosenTrain>, stays?: Record<string, number>) => void;
   onPickups: (pickups: Pickup[]) => void;
   onOpenTour?: () => void;
 }) {
@@ -313,7 +314,12 @@ export function TrainsPage(props: {
             const next = { ...draft.trains };
             if (t) next[swap.leg.key] = { dep: hhmm(t.dep), arr: hhmm(t.arr) };
             else delete next[swap.leg.key];
-            onTrains(next);
+            // The train out of a pub decides the time there, so the plan follows your choice.
+            const from = swap.leg.fromPub;
+            const arrived = from ? timesFor(from)?.arrive : null;
+            const walk = from ? (stopByPub.get(from)?.walkTo ?? 0) : 0;
+            const stays = t && from && arrived != null ? { [from]: Math.max(10, t.dep - draft.buffer - walk - arrived) } : undefined;
+            onTrains(next, stays);
             setSwap(null);
           }}
         />
