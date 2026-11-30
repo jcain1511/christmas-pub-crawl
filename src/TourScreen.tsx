@@ -500,7 +500,7 @@ export function TourScreen({
                   Share.share({
                     message:
                       `🎅🍺 You're invited on the ${data.crawl.name.replace(/^🧪 TEST · /, "")} — ${formatCrawlDate(data.crawl.crawl_date)}!\n\n` +
-                      `Open the Christmas Pub Crawl app and enter the code ${data.crawl.share_code} to see the plan, live trains and pub times.`,
+                      `Get the Chugalong app and enter the code ${data.crawl.share_code} to see the plan, live trains and pub times.`,
                   }).catch(() => {})
                 }
               >
@@ -576,7 +576,7 @@ export function TourScreen({
               <Pressable
                 onPress={() =>
                   Share.share({
-                    message: `Join "${data.crawl.name}" on ${formatCrawlDate(data.crawl.crawl_date)} 🍺🚆\nTour code: ${data.crawl.share_code}`,
+                    message: `Join "${data.crawl.name}" on ${formatCrawlDate(data.crawl.crawl_date)} 🍺🚆\nGet the Chugalong app and enter code ${data.crawl.share_code}`,
                   })
                 }
                 hitSlop={8}

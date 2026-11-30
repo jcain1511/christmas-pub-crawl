@@ -207,8 +207,8 @@ function Landing(props: {
       <View style={styles.inner}>
         <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️</Text>
         <Text style={styles.logo}>🎅🍺🚆</Text>
-        <Text style={styles.big}>Christmas Pub Crawl</Text>
-        <Text style={styles.tag}>Your pub tour, live on the day</Text>
+        <Text style={styles.big}>Chugalong</Text>
+        <Text style={styles.tag}>Pub crawls by train, live on the day</Text>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Going on a tour?</Text>
@@ -549,7 +549,7 @@ function MyTours(props: {
     );
 
   const share = (t: TourSummary) =>
-    Share.share({ message: `Join "${t.name}" on ${prettyDate(t.crawl_date)} 🍺🚆\nTour code: ${t.share_code}` });
+    Share.share({ message: `Join "${t.name}" on ${prettyDate(t.crawl_date)} 🍺🚆\nGet the Chugalong app and enter code ${t.share_code}` });
 
   return (
     <View style={ui.screen}>

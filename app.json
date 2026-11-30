@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Christmas Pub Crawl",
+    "name": "Chugalong",
     "slug": "mind-the-pub",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.mindthepub.app",
+      "bundleIdentifier": "com.chugalong.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -21,13 +21,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.mindthepub.app",
+      "package": "com.chugalong.app",
       "runtimeVersion": "1.0.1"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "mindthepub",
+    "scheme": "chugalong",
     "plugins": [
       [
         "expo-notifications",
