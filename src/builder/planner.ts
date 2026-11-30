@@ -71,8 +71,10 @@ export interface TourPlan {
   homeBy: number | null; // back at the start station
 }
 
-/** Never plan less than this in a pub. */
+/** Never plan less than this in a pub, whatever's set. */
 export const MIN_PUB_MINUTES = 10;
+/** Suggested trains never leave you more than this under the time you set in a pub. */
+export const UNDER_PLAN_LIMIT = 10;
 
 /** Trains can be chosen from this many days before the tour (the timetable we keep). */
 export const TRAIN_WINDOW_DAYS = 28;
@@ -147,9 +149,10 @@ export function planTour(args: {
       train = byFinish[byFinish.length - 1] ?? list.find((t) => t.dep >= readyAt) ?? null;
     } else if (fromStop && arriveAtPub != null) {
       // From a pub: the train that makes the time there closest to the plan,
-      // and never less than the minimum.
+      // never more than 10 minutes under it (and never under 10 minutes at all).
       const pubTimeFor = (t: TrainOption) => t.dep - buffer - fromStop.walkTo - arriveAtPub!;
-      const ok = list.filter((t) => pubTimeFor(t) >= MIN_PUB_MINUTES);
+      const floor = Math.max(MIN_PUB_MINUTES, fromStop.stay - UNDER_PLAN_LIMIT);
+      const ok = list.filter((t) => pubTimeFor(t) >= floor);
       train = ok.reduce<TrainOption | null>(
         (best, t) => (!best || Math.abs(pubTimeFor(t) - fromStop.stay) < Math.abs(pubTimeFor(best) - fromStop.stay) ? t : best),
         null

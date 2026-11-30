@@ -404,7 +404,7 @@ export function TourEditor({
                       onMinus={() => updateStop(s.key, { stay: Math.max(10, s.stay - 10) })}
                       onPlus={() => updateStop(s.key, { stay: Math.min(240, s.stay + 10) })}
                     />
-                    <Text style={styles.stayNote}>The trains will get you as close to this as they can, and never less than 10 mins.</Text>
+                    <Text style={styles.stayNote}>The trains will get you as close to this as they can, and never more than 10 mins under.</Text>
                   </>
                 )}
               </View>

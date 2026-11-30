@@ -72,6 +72,12 @@ describe("as close to the planned pub time as possible", () => {
     const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: {}, options: { ...options, "TBW>RYE": [t("13:10", "14:10"), t("13:40", "14:40")] } });
     expect(hhmm(p.legs[1].train!.dep)).toBe("13:10");
   });
+  it("never more than 10 minutes under the planned time", () => {
+    // Planned 1h; trains giving 45 mins (13:05) or 1h 30m (13:45): 45 is closer but too far under, so 13:45.
+    const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: {}, options: { ...options, "TBW>RYE": [t("13:05", "14:05"), t("13:45", "14:45")] } });
+    expect(hhmm(p.legs[1].train!.dep)).toBe("13:45");
+  });
+
   it("never less than 10 minutes in a pub", () => {
     // Only trains giving 5 mins (12:20) or 2h (14:15): it must take the later one.
     const p = planTour({ legs, stops, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: {}, options: { ...options, "TBW>RYE": [t("12:20", "13:20"), t("14:15", "15:15")] } });
