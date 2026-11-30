@@ -105,3 +105,17 @@ describe("the first train and the station buffer", () => {
     expect(p.legs[0].tooEarly).toBe(false);
   });
 });
+
+describe("a first pub at the starting station", () => {
+  it("is timed from the start, with the first train after it", () => {
+    const s = [
+      { key: "c", crs: "AFK", stationName: "Ashford", pubName: "County Hotel", walkFrom: 4, walkTo: 4, stay: 60 },
+      { key: "b", crs: "RYE", stationName: "Rye", pubName: "Waterworks", walkFrom: 4, walkTo: 4, stay: 60 },
+    ];
+    const l = tourLegs(AFK, s);
+    const p = planTour({ legs: l, stops: s, startTime: "11:00", finishBy: "23:00", buffer: 5, chosen: {}, options: { "AFK>RYE": [t("12:00", "12:22"), t("12:20", "12:42")] } });
+    const c = p.stops.find((x) => x.key === "c")!;
+    expect(hhmm(c.arrive!)).toBe("11:04");
+    expect(hhmm(p.legs[0].train!.dep)).toBe("12:20"); // 11:04 + 1h, walk and buffer → 12:13 at the earliest
+  });
+});

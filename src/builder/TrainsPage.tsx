@@ -129,6 +129,8 @@ export function TrainsPage(props: {
   const done = props.doneStops ?? new Set<string>();
   const taken = (l: Leg) =>
     (!!l.toPub && done.has(l.toPub)) || (!!l.fromPub && done.has(l.fromPub)) || (!l.fromPub && done.size > 0);
+  // The first pub, when it's at the starting station (walked to, no train).
+  const firstAtStart = draft.stops[0] && draft.stops[0].crs === draft.startCrs ? draft.stops[0] : null;
   // The first train, from the start (where people can join along the way).
   const first = plan?.legs[0] && !plan.legs[0].leg.fromPub && !plan.legs[0].leg.home && plan.legs[0].train ? plan.legs[0] : null;
   const unsaved = plan?.legs.some((p) => p.train && !p.chosen);
@@ -163,6 +165,28 @@ export function TrainsPage(props: {
               <Text style={styles.pubSub}>🚉 On the platform by {hhmm(plan.legs[0].train.dep - draft.buffer)}</Text>
             )}
           </Step>
+          {/* A first pub at the starting station: no train to it, just the walk. */}
+          {firstAtStart && (
+            <>
+              <Walk
+                text={`${mins(firstAtStart.walkFrom)} walk from ${legs[0]?.fromName ?? ""} station`}
+                url={walkUrl(stationOf(legs[0]?.fromName ?? ""), placeOf(firstAtStart))}
+              />
+              <Step
+                time={timesFor(firstAtStart.pubName)?.arrive != null ? hhmm(timesFor(firstAtStart.pubName)!.arrive!) : "–"}
+                dot="pub"
+                title={firstAtStart.pubName}
+              >
+                {timesFor(firstAtStart.pubName)?.arrive != null && (
+                  <Text style={styles.pubSub}>
+                    {timesFor(firstAtStart.pubName)!.leave != null
+                      ? `🍺 ${duration(timesFor(firstAtStart.pubName)!.pubTime ?? 0)} here · leave ${hhmm(timesFor(firstAtStart.pubName)!.leave!)}`
+                      : "🍺 Till the end"}
+                  </Text>
+                )}
+              </Step>
+            </>
+          )}
           {plan.legs.map((p, i) => {
             const fromStop = p.leg.fromPub ? stopByPub.get(p.leg.fromPub) : undefined;
             const toStop = p.leg.toPub ? stopByPub.get(p.leg.toPub) : undefined;
