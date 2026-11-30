@@ -22,7 +22,10 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.chugalong.app",
-      "runtimeVersion": "1.0.1"
+      "runtimeVersion": "1.0.1",
+      "blockedPermissions": [
+        "com.google.android.gms.permission.AD_ID"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
