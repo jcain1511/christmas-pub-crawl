@@ -163,9 +163,17 @@ async function main() {
 
   // Replace everything in one transaction: the app sees the old timetable until it's done.
   const sql = `
+-- COPY can't write straight into tables with row-level security, so load into
+-- temporary copies first, then insert (which the loader's policies allow).
+create temp table svc_load (like timetable.services) on commit drop;
+create temp table calls_load (like timetable.calls) on commit drop;
+\\copy svc_load (id, uid, stp, start_date, end_date, days, toc, is_bus, dest) from '${WORK}/services.csv' with (format csv)
+\\copy calls_load (service_id, seq, crs, arr_min, dep_min) from '${WORK}/calls.csv' with (format csv)
 truncate timetable.calls, timetable.services;
-\\copy timetable.services (id, uid, stp, start_date, end_date, days, toc, is_bus, dest) from '${WORK}/services.csv' with (format csv)
-\\copy timetable.calls (service_id, seq, crs, arr_min, dep_min) from '${WORK}/calls.csv' with (format csv)
+insert into timetable.services (id, uid, stp, start_date, end_date, days, toc, is_bus, dest)
+  select id, uid, stp, start_date, end_date, days, toc, is_bus, dest from svc_load;
+insert into timetable.calls (service_id, seq, crs, arr_min, dep_min)
+  select service_id, seq, crs, arr_min, dep_min from calls_load;
 delete from timetable.meta where key in ('loaded', 'valid_to');
 insert into timetable.meta (key, value) values ('loaded', '${new Date().toISOString()}'), ('valid_to', '${to}');
 `;
