@@ -19,15 +19,15 @@ const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
 /** Google Maps walking directions between two places (pub positions when we have them). */
-function walkUrl(from: string, to: string) {
+export function walkUrl(from: string, to: string) {
   return (
     "https://www.google.com/maps/dir/?api=1&travelmode=walking" +
     `&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}`
   );
 }
-const placeOf = (s: DraftStop) =>
+export const placeOf = (s: DraftStop) =>
   s.lat != null && s.lng != null ? `${s.lat},${s.lng}` : [s.pubName, s.street, s.stationName].filter(Boolean).join(", ");
-const stationOf = (name: string) => `${name} station`;
+export const stationOf = (name: string) => `${name} station`;
 
 export function TrainsPage(props: {
   legs: Leg[];

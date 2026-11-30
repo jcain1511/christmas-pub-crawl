@@ -13,6 +13,7 @@ import {
   Text,
   TextInput,
   View,
+  Linking,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { duration, mins } from "../../engine/schedule";
@@ -36,7 +37,7 @@ import {
 } from "./builderApi";
 import { keepValidTrains, tourLegs } from "./legs";
 import { TRAIN_WINDOW_DAYS, trainsOpenOn } from "./planner";
-import { TrainsPage } from "./TrainsPage";
+import { TrainsPage, placeOf, stationOf, walkUrl } from "./TrainsPage";
 import { reverseDraft } from "./reverse";
 import { previewTourData } from "./tourRows";
 import { TourScreen } from "../TourScreen";
@@ -426,20 +427,28 @@ export function TourEditor({
               </View>
               {!s.doneAt && (
               <View style={{ marginTop: 8, gap: 6 }}>
+                {/* One walk each way: there and back are to the same station. */}
                 <Stepper
-                  label="🚶 From the station"
+                  label="🚶 Walk each way"
                   value={mins(s.walkFrom)}
                   disabled={locked || !!s.doneAt}
-                  onMinus={() => updateStop(s.key, { walkFrom: Math.max(1, s.walkFrom - 1) })}
-                  onPlus={() => updateStop(s.key, { walkFrom: Math.min(60, s.walkFrom + 1) })}
+                  onMinus={() => {
+                    const m = Math.max(1, s.walkFrom - 1);
+                    updateStop(s.key, { walkFrom: m, walkTo: m });
+                  }}
+                  onPlus={() => {
+                    const m = Math.min(60, s.walkFrom + 1);
+                    updateStop(s.key, { walkFrom: m, walkTo: m });
+                  }}
                 />
-                <Stepper
-                  label="🚶 Back to the station"
-                  value={mins(s.walkTo)}
-                  disabled={locked || !!s.doneAt}
-                  onMinus={() => updateStop(s.key, { walkTo: Math.max(1, s.walkTo - 1) })}
-                  onPlus={() => updateStop(s.key, { walkTo: Math.min(60, s.walkTo + 1) })}
-                />
+                <Pressable
+                  onPress={() => Linking.openURL(walkUrl(stationOf(s.stationName), placeOf(s))).catch(() => {})}
+                  style={styles.walkLink}
+                  hitSlop={6}
+                  accessibilityRole="link"
+                >
+                  <Text style={styles.walkLinkText}>🗺️ Check the walk from {s.stationName} in Google Maps ›</Text>
+                </Pressable>
                 {trainOutChosen(s.pubName) ? (
                   // Once the train out is chosen, that sets the time here.
                   <Pressable onPress={() => setPage("trains")} style={styles.setByTrains}>
@@ -856,6 +865,8 @@ function CalendarSheet(props: { value: string; min: string; onPick: (d: string) 
 }
 
 const styles = StyleSheet.create({
+  walkLink: { paddingVertical: 4, paddingLeft: 2 },
+  walkLinkText: { color: C.red, fontWeight: "700", fontSize: 14 },
   banner: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
   tabs: { flexDirection: "row", backgroundColor: C.redDark, paddingHorizontal: 8, paddingVertical: 8, gap: 4 },
   tab: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center" },
