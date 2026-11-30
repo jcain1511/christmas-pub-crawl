@@ -207,8 +207,8 @@ function Landing(props: {
       <View style={styles.inner}>
         <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️</Text>
         <Text style={styles.logo}>🎅🍺🚆</Text>
-        <Text style={styles.big}>Chugalong</Text>
-        <Text style={styles.tag}>Pub crawls by train, live on the day</Text>
+        <Text style={styles.big}>Christmas Pub Crawl</Text>
+        <Text style={styles.tag}>Your pub tour, live on the day</Text>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Going on a tour?</Text>
@@ -404,7 +404,7 @@ function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn
             {confirm.length > 0 && !matches && <Text style={ui.error}>The two passwords don't match.</Text>}
             <Pressable onPress={() => setAdult(!adult)} style={styles.optIn} accessibilityRole="checkbox" accessibilityState={{ checked: adult }}>
               <View style={[styles.box, adult && styles.boxOn]}>{adult && <Text style={styles.boxTick}>✓</Text>}</View>
-              <Text style={styles.optInText}>I'm 18 or over. Chugalong is for adults, as tours are pub crawls.</Text>
+              <Text style={styles.optInText}>I'm 18 or over. This app is for adults, as tours are pub crawls.</Text>
             </Pressable>
             <Pressable onPress={() => setOptIn(!optIn)} style={styles.optIn} accessibilityRole="checkbox" accessibilityState={{ checked: optIn }}>
               <View style={[styles.box, optIn && styles.boxOn]}>{optIn && <Text style={styles.boxTick}>✓</Text>}</View>
@@ -554,7 +554,7 @@ function MyTours(props: {
     );
 
   const share = (t: TourSummary) =>
-    Share.share({ message: `Join "${t.name}" on ${prettyDate(t.crawl_date)} 🍺🚆\nGet the Chugalong app and enter code ${t.share_code}` });
+    Share.share({ message: `Join "${t.name}" on ${prettyDate(t.crawl_date)} 🍺🚆\nGet the Christmas Pub Crawl app and enter code ${t.share_code}` });
 
   return (
     <View style={ui.screen}>

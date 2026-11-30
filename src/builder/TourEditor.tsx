@@ -656,7 +656,7 @@ function SharePage({
     Share.share({
       message:
         kind === "group"
-          ? `Join "${draft.name}" on ${prettyDate(draft.date)} 🍺🚆\nGet the Chugalong app and enter code ${draft.shareCode}`
+          ? `Join "${draft.name}" on ${prettyDate(draft.date)} 🍺🚆\nGet the Christmas Pub Crawl app and enter code ${draft.shareCode}`
           : `Help me organise "${draft.name}" 🍺🚆\nSign in to the app, then enter this organiser code: ${draft.adminCode}`,
     });
   return (
