@@ -1,3 +1,4 @@
+import { GET_THE_APP, inviteMessage } from "../shareText";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -656,8 +657,8 @@ function SharePage({
     Share.share({
       message:
         kind === "group"
-          ? `Join "${draft.name}" on ${prettyDate(draft.date)} 🍺🚆\nGet the Christmas Pub Crawl app and enter code ${draft.shareCode}`
-          : `Help me organise "${draft.name}" 🍺🚆\nSign in to the app, then enter this organiser code: ${draft.adminCode}`,
+          ? inviteMessage(draft.name, prettyDate(draft.date), draft.shareCode)
+          : `Help me organise "${draft.name}" 🍺🚆\nGet the app and sign in, then enter this organiser code: ${draft.adminCode}\n\n${GET_THE_APP}`,
     });
   return (
     <>

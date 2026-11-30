@@ -1,3 +1,4 @@
+import { inviteMessage } from "./shareText";
 import { DataCredits, LegalLinks } from "./Legal";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
@@ -499,9 +500,7 @@ export function TourScreen({
                 style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.7 }]}
                 onPress={() =>
                   Share.share({
-                    message:
-                      `🎅🍺 You're invited on the ${data.crawl.name.replace(/^🧪 TEST · /, "")} — ${formatCrawlDate(data.crawl.crawl_date)}!\n\n` +
-                      `Get the Christmas Pub Crawl app and enter the code ${data.crawl.share_code} to see the plan, live trains and pub times.`,
+                    message: inviteMessage(data.crawl.name.replace(/^🧪 TEST · /, ""), formatCrawlDate(data.crawl.crawl_date), data.crawl.share_code),
                   }).catch(() => {})
                 }
               >
@@ -577,7 +576,7 @@ export function TourScreen({
               <Pressable
                 onPress={() =>
                   Share.share({
-                    message: `Join "${data.crawl.name}" on ${formatCrawlDate(data.crawl.crawl_date)} 🍺🚆\nGet the Christmas Pub Crawl app and enter code ${data.crawl.share_code}`,
+                    message: inviteMessage(data.crawl.name.replace(/^🧪 TEST · /, ""), formatCrawlDate(data.crawl.crawl_date), data.crawl.share_code),
                   })
                 }
                 hitSlop={8}

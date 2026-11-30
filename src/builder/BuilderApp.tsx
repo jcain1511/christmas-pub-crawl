@@ -1,3 +1,4 @@
+import { inviteMessage } from "../shareText";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -576,7 +577,7 @@ function MyTours(props: {
     );
 
   const share = (t: TourSummary) =>
-    Share.share({ message: `Join "${t.name}" on ${prettyDate(t.crawl_date)} 🍺🚆\nGet the Christmas Pub Crawl app and enter code ${t.share_code}` });
+    Share.share({ message: inviteMessage(t.name, prettyDate(t.crawl_date), t.share_code) });
 
   return (
     <View style={ui.screen}>
