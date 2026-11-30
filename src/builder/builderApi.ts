@@ -85,6 +85,19 @@ export async function signOutAccount(): Promise<void> {
   await supabase.auth.signOut({ scope: "local" }).catch(() => {});
 }
 
+/** Permanently delete the signed-in account and every tour it owns. */
+export async function deleteMyAccount(): Promise<void> {
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) {
+    throw new Error(
+      /function .*does not exist|schema cache/i.test(error.message)
+        ? "Account deletion isn't switched on yet (database update delete_my_account.sql)."
+        : "Couldn't delete your account. Try again."
+    );
+  }
+  await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+}
+
 export interface TourSummary {
   id: string;
   name: string;

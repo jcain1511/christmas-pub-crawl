@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
+import { forgetJoined, joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
 import { C } from "../theme";
 import {
   getAccount,
@@ -27,6 +27,7 @@ import {
   passwordChecks,
   signInWithPassword,
   signOutAccount,
+  deleteMyAccount,
   type Account,
   type TourSummary,
 } from "./builderApi";
@@ -125,6 +126,11 @@ export function BuilderApp(props: {
         onJoinCode={joinAsAccount}
         onSignOut={async () => {
           await signOutAccount();
+          setAccount(null);
+          setScreen({ name: "landing" });
+        }}
+        onDeleted={async () => {
+          await forgetJoined().catch(() => {});
           setAccount(null);
           setScreen({ name: "landing" });
         }}
@@ -423,7 +429,45 @@ function MyTours(props: {
   onOpenTour: (t: TourSummary) => void;
   onJoinCode: (code: string) => Promise<void>;
   onSignOut: () => void;
+  onDeleted: () => void;
 }) {
+  const [deleting, setDeleting] = useState(false);
+  const deleteAccount = () => {
+    const owned = (tours ?? []).filter((t) => t.is_owner).length;
+    Alert.alert(
+      "Delete your account?",
+      (owned > 0
+        ? `This also deletes the ${owned === 1 ? "tour" : `${owned} tours`} you've built, for everyone who joined. `
+        : "") + "Your name and email are removed and this can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () =>
+            Alert.alert("Are you sure?", "Your account will be gone for good.", [
+              { text: "Keep it", style: "cancel" },
+              {
+                text: "Delete for good",
+                style: "destructive",
+                onPress: async () => {
+                  setDeleting(true);
+                  try {
+                    await deleteMyAccount();
+                    Alert.alert("Account deleted", "Thanks for touring with us. 🍻");
+                    props.onDeleted();
+                  } catch (e) {
+                    Alert.alert("Not deleted", e instanceof Error ? e.message : "Try again.");
+                  } finally {
+                    setDeleting(false);
+                  }
+                },
+              },
+            ]),
+        },
+      ]
+    );
+  };
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [joining, setJoining] = useState(false);
@@ -652,6 +696,10 @@ function MyTours(props: {
         {tours && tours.length === 0 ? (
           <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>No tours yet. Build your first one above! 🍺</Text>
         ) : null}
+
+        <Pressable onPress={deleteAccount} disabled={deleting || tours === null} hitSlop={8} style={styles.deleteAccount}>
+          <Text style={styles.deleteAccountText}>{deleting ? "Deleting…" : "Delete my account"}</Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
@@ -689,6 +737,8 @@ const styles = StyleSheet.create({
   tabTextOn: { color: "#fff" },
   notice: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
   signOut: { color: "#F6D7D7", fontWeight: "700" },
+  deleteAccount: { alignSelf: "center", marginTop: 36, marginBottom: 12, padding: 6 },
+  deleteAccountText: { color: C.muted, fontSize: 13, textDecorationLine: "underline" },
   tourName: { fontSize: 18, fontWeight: "800", color: C.ink },
   codes: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8 },
   codeChip: { backgroundColor: C.greenSoft, color: C.green, fontWeight: "800", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, overflow: "hidden", ...ui.tabular },
