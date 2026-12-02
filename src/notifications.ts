@@ -80,6 +80,8 @@ const TITLES = {
 };
 
 const SIG_KEY = (tourId: string) => `mtp.alerts.${tourId}`;
+/** When each pub's 10-minute warning was due (ms), so a moved time can't skip it. */
+const TEN_KEY = (tourId: string, date: string) => `mtp.alerts.ten.${tourId}.${date}`;
 
 /** What happened the last time alerts were set up on this phone (shown by "Check"). */
 let lastSync: { wanted: number; scheduled: number; error: string | null } | null = null;
@@ -129,6 +131,9 @@ export async function syncLeaveAlerts(args: {
   }
 
   const alerts: { id: string; when: Date; title: string; body: string; sound: string; channel: string }[] = [];
+  // 10-minute warnings already due (and so shown) or sent straight away, per pub.
+  const tenDue: Record<string, number> = JSON.parse((await AsyncStorage.getItem(TEN_KEY(tourId, crawlDate)).catch(() => null)) ?? "{}");
+  const nowAlerts: typeof alerts = [];
   plan.nodes.forEach((node, i) => {
     if (node.type !== "pub" || done[node.id]) return;
     const leave = schedule.nodes[i].leave;
@@ -149,6 +154,20 @@ export async function syncLeaveAlerts(args: {
         channel: TEN_CHANNEL,
         body: `Leave ${where} at ${formatHHMM(leave)} for the ${formatHHMM(dep)} from ${station}.`,
       });
+      tenDue[node.id] = tenBefore.getTime();
+    } else if (leaveNow.getTime() - now > 2 * 60_000 && !(tenDue[node.id] != null && tenDue[node.id] <= now)) {
+      // The warning time has slipped past without it going off (a delay or train change moved the
+      // leave time, or the app was opened late): send it now instead of skipping it.
+      const left = Math.round((leaveNow.getTime() - now) / 60_000);
+      nowAlerts.push({
+        id: `mtp_${tourId}_${node.id}_10now`,
+        when: new Date(now + 2000),
+        title: TITLES.tenMinutes.replace("10 minute", `${left} minute`),
+        sound: SOUNDS.tenMinutes,
+        channel: TEN_CHANNEL,
+        body: `Leave ${where} at ${formatHHMM(leave)} for the ${formatHHMM(dep)} from ${station}.`,
+      });
+      tenDue[node.id] = now;
     }
     if (leaveNow.getTime() > now) {
       alerts.push({
@@ -162,17 +181,27 @@ export async function syncLeaveAlerts(args: {
     }
   });
 
+  // Late 10-minute warnings go out straight away, separately from the scheduled set.
+  for (const a of nowAlerts) {
+    await Notifications.scheduleNotificationAsync({
+      identifier: a.id,
+      content: { title: a.title, body: a.body, sound: a.sound, data: { tourId } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.when, channelId: a.channel },
+    }).catch(() => {});
+  }
+  await AsyncStorage.setItem(TEN_KEY(tourId, crawlDate), JSON.stringify(tenDue)).catch(() => {});
+
   lastAlerts = alerts; // remember the wording even if nothing needs re-scheduling
   // Includes the wording, so a renamed pub or a different train re-schedules too.
   const signature = JSON.stringify(alerts.map((a) => [a.id, a.when.getTime(), a.sound, a.title, a.body]));
   const previous = await AsyncStorage.getItem(SIG_KEY(tourId)).catch(() => null);
   if (!force && previous === signature) return;
 
-  // Clear this tour's old alerts, then schedule the new set.
+  // Clear this tour's old alerts (not a late warning just sent), then schedule the new set.
   const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
   await Promise.all(
     scheduled
-      .filter((n) => isTourAlert(n, tourId))
+      .filter((n) => isTourAlert(n, tourId) && !n.identifier.endsWith("_10now"))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {}))
   );
   let ok = 0;
