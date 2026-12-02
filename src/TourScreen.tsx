@@ -1126,6 +1126,7 @@ function TrainLeg({
         <View style={{ flex: 1 }}>
           <Text style={[styles.legTimes, t.cancelled && styles.cancelled]}>
             🚆 {formatHHMM(t.scheduledDep)} <Text style={styles.legArrow}>→</Text> {formatHHMM(t.scheduledArr)}
+            <Text style={styles.legDuration}>  · {duration((t.scheduledArr - t.scheduledDep + 1440) % 1440)}</Text>
           </Text>
           <Text style={[styles.legRoute, t.cancelled && styles.cancelled]}>
             {names[t.fromCrs] ?? t.fromCrs} to {names[t.toCrs] ?? t.toCrs}
@@ -1354,6 +1355,7 @@ const styles = StyleSheet.create({
   legTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   legTimes: { color: C.ink, fontSize: 17, fontWeight: "800", ...tabular },
   legArrow: { color: C.muted, fontWeight: "400" },
+  legDuration: { color: C.muted, fontSize: 14, fontWeight: "600" },
   legRoute: { color: C.ink, fontSize: 14, marginTop: 2 },
   legText: { color: C.ink, flex: 1 },
   legTime: { fontWeight: "700", ...tabular },
