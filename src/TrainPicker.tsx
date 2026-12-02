@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { computeSchedule, duration, formatHHMM, mins, parseHHMM, toTimeline, type Connection, type Plan } from "../engine/schedule";
 import { changeTrain, getTrainOptions, type TrainOption } from "./api";
+import { trainsBetween } from "./builder/builderApi";
 import { C } from "./theme";
 
 type TrainConn = Extract<Connection, { kind: "train" }>;
@@ -66,8 +67,12 @@ export function TrainPicker(props: {
   names: Record<string, string>;
   onClose: () => void;
   onChanged: () => void;
+  /** More than 2 hours before the train: offer the timetable for this date (no live running yet). */
+  timetableDate?: string;
+  /** When live running starts showing for this train, e.g. "12:56". */
+  liveFrom?: string;
 }) {
-  const { crawlId, conn, plan, legIndex, names, onClose, onChanged } = props;
+  const { crawlId, conn, plan, legIndex, names, onClose, onChanged, timetableDate, liveFrom } = props;
   const t = conn.train;
   const from = names[t.fromCrs] ?? t.fromCrs;
   const to = names[t.toCrs] ?? t.toCrs;
@@ -86,13 +91,38 @@ export function TrainPicker(props: {
     setError(null);
     setOptions(null);
     try {
+      if (timetableDate) {
+        const all = await trainsBetween(t.fromCrs, t.toCrs, timetableDate);
+        const d = new Date();
+        const now = d.getHours() * 60 + d.getMinutes();
+        const base = parseHHMM(current)!;
+        setOptions(
+          all
+            .filter((o) => Math.abs(o.dep - base) <= 60)
+            .map((o) => ({
+              dep: formatHHMM(o.dep),
+              arr: formatHHMM(o.arr),
+              expectedDep: null,
+              expectedArr: null,
+              delayMin: null,
+              cancelled: false,
+              status: null,
+              platform: null,
+              destination: o.dest,
+              operator: null,
+              minsAway: o.dep - now,
+            }))
+        );
+        setNote(`Timetable times. Live running and platforms show from ${liveFrom ?? "2 hours before"}.`);
+        return;
+      }
       const r = await getTrainOptions({ crawlId, from: t.fromCrs, to: t.toCrs, dep: current });
       setOptions(r.options);
       setNote(r.note);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't get live trains.");
     }
-  }, [crawlId, t.fromCrs, t.toCrs, current]);
+  }, [crawlId, t.fromCrs, t.toCrs, current, timetableDate, liveFrom]);
 
   useEffect(() => {
     load();

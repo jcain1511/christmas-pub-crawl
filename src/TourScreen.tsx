@@ -357,7 +357,7 @@ export function TourScreen({
   const changeState = (dep: number | null | undefined, arr?: number | null): { open: true } | { open: false; note: string | null } => {
     if (dep == null || hasLeft(arr ?? dep)) return { open: false, note: null };
     if (nowOnTourDay == null) return { open: false, note: "🔁 Train changes open on the day" };
-    if (dep - nowOnTourDay > CHANGE_OPENS) return { open: false, note: `🔁 Can change from ${formatHHMM(dep - CHANGE_OPENS)}` };
+    // More than 2 hours out, changes use the timetable (the live board doesn't reach that far yet).
     return { open: true };
   };
 
@@ -441,6 +441,12 @@ export function TourScreen({
           names={names}
           onClose={() => setPickingLeg(null)}
           onChanged={refresh}
+          {...(() => {
+            const dep = schedule.connections[pickingLeg]?.dep;
+            return nowOnTourDay != null && dep != null && dep - nowOnTourDay > CHANGE_OPENS
+              ? { timetableDate: data.crawl.crawl_date, liveFrom: formatHHMM(dep - CHANGE_OPENS) }
+              : {};
+          })()}
         />
       )}
       {pickingPub != null &&
