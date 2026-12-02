@@ -113,7 +113,7 @@ export function TrainPicker(props: {
               minsAway: o.dep - now,
             }))
         );
-        setNote(`Timetable times. Live running and platforms show from ${liveFrom ?? "2 hours before"}.`);
+        setNote("Timetable times. Delays, cancellations and platforms show from 2 hours before each train.");
         return;
       }
       const r = await getTrainOptions({ crawlId, from: t.fromCrs, to: t.toCrs, dep: current });
@@ -175,7 +175,7 @@ export function TrainPicker(props: {
               <Text style={styles.close}>✕</Text>
             </Pressable>
           </View>
-          <Text style={styles.help}>Trains that also stop at {to}, within an hour and a half either side.</Text>
+          <Text style={styles.help}>Trains that also stop at {to}, within {timetableDate ? "an hour" : "an hour and a half"} either side.</Text>
 
           {original && (
             <Pressable
@@ -241,7 +241,7 @@ export function TrainPicker(props: {
                       <Text style={styles.rowSub}>
                         {o.destination ? `To ${o.destination}` : ""}
                         {o.platform ? ` · Platform ${o.platform}` : ""}
-                        {!o.cancelled && o.minsAway >= 0 ? ` · in ${mins(o.minsAway)}` : ""}
+                        {!o.cancelled && o.minsAway >= 0 ? ` · in ${o.minsAway >= 60 ? duration(o.minsAway) : mins(o.minsAway)}` : ""}
                       </Text>
                       {times && (times.before || times.after) && (
                         <Text style={styles.pubs}>
@@ -252,9 +252,15 @@ export function TrainPicker(props: {
                         <Text style={styles.tag}>{isCurrent ? "✓ Current plan" : "Original plan"}</Text>
                       )}
                     </View>
-                    <View style={[styles.chip, o.cancelled ? styles.red : late ? styles.amber : styles.green]}>
-                      <Text style={styles.chipText}>{o.cancelled ? "Cancelled" : late ? `+${mins(o.delayMin!)}` : "On time"}</Text>
-                    </View>
+                    {timetableDate ? (
+                      <View style={[styles.chip, styles.later]}>
+                        <Text style={[styles.chipText, styles.laterText]}>Live from {formatHHMM(parseHHMM(o.dep)! - 120)}</Text>
+                      </View>
+                    ) : (
+                      <View style={[styles.chip, o.cancelled ? styles.red : late ? styles.amber : styles.green]}>
+                        <Text style={styles.chipText}>{o.cancelled ? "Cancelled" : late ? `+${mins(o.delayMin!)}` : "On time"}</Text>
+                      </View>
+                    )}
                   </Pressable>
                 );
               })
@@ -296,6 +302,8 @@ const styles = StyleSheet.create({
   tag: { color: C.green, fontSize: 11, fontWeight: "800", marginTop: 3 },
   chip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   chipText: { fontSize: 11, fontWeight: "700", color: "#fff" },
+  later: { backgroundColor: "#EFE7DC" },
+  laterText: { color: C.muted },
   green: { backgroundColor: C.green },
   amber: { backgroundColor: C.amber },
   red: { backgroundColor: C.red },
