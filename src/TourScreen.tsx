@@ -247,13 +247,20 @@ export function TourScreen({
     })();
   }, [built, crawlId, role]);
 
+  // Only jump to "up next" on the tour day itself; before then, open at the top like a plan.
+  const isTourDayRef = useRef(false);
+  isTourDayRef.current = !!data && (() => {
+    const m = minutesNowOn(data.crawl.crawl_date);
+    return m != null && m !== Infinity;
+  })();
+
   // Coming back to the app: fetch the latest (ticks → celebration) and jump to "up next".
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active" || preview) return;
       refresh();
       const id = nextIdRef.current;
-      if (!isAdminRef.current && id && blockY.current[id] != null) setTimeout(() => scrollToY(blockY.current[id]), 400);
+      if (!isAdminRef.current && isTourDayRef.current && id && blockY.current[id] != null) setTimeout(() => scrollToY(blockY.current[id]), 400);
     });
     return () => sub.remove();
   }, [refresh]);
@@ -732,7 +739,7 @@ export function TourScreen({
                 blockY.current[node.id] = e.nativeEvent.layout.y;
                 // On opening, jump to where the group is now.
                 // (Not for the admin, who's usually editing somewhere specific.)
-                if (node.id === nextId && !autoScrolled.current && !isAdmin) {
+                if (node.id === nextId && !autoScrolled.current && !isAdmin && isTourDayRef.current) {
                   autoScrolled.current = true;
                   const y = e.nativeEvent.layout.y;
                   setTimeout(() => scrollToY(y), 250);
