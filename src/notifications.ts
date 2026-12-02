@@ -143,29 +143,35 @@ export async function syncLeaveAlerts(args: {
     const station = stationNames[out.train.fromCrs] ?? out.train.fromCrs;
     const where = node.name.startsWith("Pub to choose") ? `the pub in ${node.town ?? "town"}` : node.name;
 
-    const tenBefore = at(crawlDate, leave - 10);
+    const target = at(crawlDate, leave - 10).getTime();
     const leaveNow = at(crawlDate, leave);
-    if (tenBefore.getTime() > now) {
+    const body = `Leave ${where} at ${formatHHMM(leave)} for the ${formatHHMM(dep)} from ${station}.`;
+    // Anchor the warning: once it has a time, small shifts in the leave time (live delays
+    // flickering by a minute or two) don't move it. Only a real change (over 5 minutes,
+    // e.g. a different train) re-times it.
+    const anchored = tenDue[node.id];
+    const keep = anchored != null && Math.abs(anchored - target) <= 5 * 60_000;
+    const due = keep ? anchored! : target;
+    if (due > now) {
       alerts.push({
         id: `mtp_${tourId}_${node.id}_10`,
-        when: tenBefore,
+        when: new Date(due),
         title: TITLES.tenMinutes,
         sound: SOUNDS.tenMinutes,
         channel: TEN_CHANNEL,
-        body: `Leave ${where} at ${formatHHMM(leave)} for the ${formatHHMM(dep)} from ${station}.`,
+        body,
       });
-      tenDue[node.id] = tenBefore.getTime();
-    } else if (leaveNow.getTime() - now > 2 * 60_000 && !(tenDue[node.id] != null && tenDue[node.id] <= now)) {
-      // The warning time has slipped past without it going off (a delay or train change moved the
-      // leave time, or the app was opened late): send it now instead of skipping it.
-      const left = Math.round((leaveNow.getTime() - now) / 60_000);
+      tenDue[node.id] = due;
+    } else if (!keep && leaveNow.getTime() - now > 2 * 60_000) {
+      // A big change (new train or a long delay) put the warning time in the past before it
+      // went off: send the usual warning now, with the exact leave time in the message.
       nowAlerts.push({
         id: `mtp_${tourId}_${node.id}_10now`,
         when: new Date(now + 2000),
-        title: TITLES.tenMinutes.replace("10 minute", `${left} minute`),
+        title: TITLES.tenMinutes,
         sound: SOUNDS.tenMinutes,
         channel: TEN_CHANNEL,
-        body: `Leave ${where} at ${formatHHMM(leave)} for the ${formatHHMM(dep)} from ${station}.`,
+        body,
       });
       tenDue[node.id] = now;
     }
