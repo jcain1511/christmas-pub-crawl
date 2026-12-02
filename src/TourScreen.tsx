@@ -395,10 +395,10 @@ export function TourScreen({
   };
 
   const confirmDone = (nodeId: string, name: string) =>
-    Alert.alert(`Done at ${name}?`, "Everyone will see it ticked off and head for the next stop. This can't be undone.", [
+    Alert.alert(`${name} complete?`, "Everyone will see it ticked off and head for the next stop. This can't be undone.", [
       { text: "Not yet", style: "cancel" },
       {
-        text: "Mark as done",
+        text: "Complete",
         onPress: async () => {
           await toggleDone(nodeId);
           setCelebrate([name.startsWith("Pub to choose") ? "This pub" : name]);
@@ -968,7 +968,7 @@ function StopCard(props: {
 
       {tick.state === "open" && (
         <Pressable onPress={onMarkDone} style={({ pressed }) => [styles.markDone, pressed && { opacity: 0.8 }]}>
-          <Text style={styles.markDoneText}>✓  Mark as done</Text>
+          <Text style={styles.markDoneText}>✅  Pub complete</Text>
         </Pressable>
       )}
       {tick.state === "closed" && tick.note && <Text style={styles.markDoneNote}>🔒 {tick.note}</Text>}

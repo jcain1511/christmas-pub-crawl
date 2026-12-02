@@ -45,7 +45,7 @@ export function Celebration(props: {
     );
   }, [pop, pieces]);
 
-  const title = finished ? "🎉 Tour complete! 🎉" : pubs.length > 1 ? `${pubs.length} stops complete!` : "Stop complete!";
+  const title = finished ? "🎉 Tour complete! 🎉" : pubs.length > 1 ? `${pubs.length} pubs complete!` : "Pub complete!";
   const subtitle = finished
     ? "Every pub done. Merry Christmas, legends! 🎅"
     : pubs.length > 1
