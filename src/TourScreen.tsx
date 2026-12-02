@@ -353,8 +353,9 @@ export function TourScreen({
   const hasLeft = (dep: number | null | undefined) => nowOnTourDay != null && dep != null && dep <= nowOnTourDay;
   // The live board only shows about 2 hours ahead, so changing opens 2 hours before the train.
   const CHANGE_OPENS = 120;
-  const changeState = (dep: number | null | undefined): { open: true } | { open: false; note: string | null } => {
-    if (dep == null || hasLeft(dep)) return { open: false, note: null };
+  // A train can be changed until it arrives (live estimate), so a swap can be made from on board.
+  const changeState = (dep: number | null | undefined, arr?: number | null): { open: true } | { open: false; note: string | null } => {
+    if (dep == null || hasLeft(arr ?? dep)) return { open: false, note: null };
     if (nowOnTourDay == null) return { open: false, note: "🔁 Train changes open on the day" };
     if (dep - nowOnTourDay > CHANGE_OPENS) return { open: false, note: `🔁 Can change from ${formatHHMM(dep - CHANGE_OPENS)}` };
     return { open: true };
@@ -792,14 +793,14 @@ export function TourScreen({
                   names={names}
                   past={!!done[node.id]}
                   onChange={
-                    isAdmin && !done[node.id] && changeState(schedule.connections[i].dep).open && outbound.train.connectionId
+                    isAdmin && !(plan.nodes[i + 1] && done[plan.nodes[i + 1].id]) && changeState(schedule.connections[i].dep, schedule.connections[i].arr).open && outbound.train.connectionId
                       ? () => setPickingLeg(i)
                       : undefined
                   }
                   changeNote={
-                    isAdmin && !done[node.id]
+                    isAdmin && !(plan.nodes[i + 1] && done[plan.nodes[i + 1].id])
                       ? (() => {
-                          const st = changeState(schedule.connections[i].dep);
+                          const st = changeState(schedule.connections[i].dep, schedule.connections[i].arr);
                           return st.open ? null : st.note;
                         })()
                       : null

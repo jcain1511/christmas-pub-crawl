@@ -79,12 +79,13 @@ export function TrainsPage(props: {
     return t ? live.get(liveKey(l.fromCrs, l.toCrs, t.dep)) : undefined;
   };
   const clockMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-  // A chosen train has gone once its (live) departure time has passed on the day.
-  const departed = (l: Leg) => {
+  // A chosen train is done with once it has (by its live estimate) arrived. Until then it can
+  // still be changed, e.g. from on board if you've ended up on a different train.
+  const arrived = (l: Leg) => {
     const t = draft.trains[l.key];
     if (!t || nowMin == null) return false;
     const r = liveFor(l);
-    return clockMin(t.dep) + (r?.delay_dep_min ?? 0) < nowMin;
+    return clockMin(t.arr) + (r?.delay_arr_min ?? r?.delay_dep_min ?? 0) < nowMin;
   };
 
   // Load the day's trains for every journey (once per pair of stations).
@@ -169,7 +170,7 @@ export function TrainsPage(props: {
   // left), or the first train once the tour's started.
   const done = props.doneStops ?? new Set<string>();
   const taken = (l: Leg) =>
-    (!!l.toPub && done.has(l.toPub)) || (!!l.fromPub && done.has(l.fromPub)) || (!l.fromPub && done.size > 0) || departed(l);
+    (!!l.toPub && done.has(l.toPub)) || (!l.fromPub && done.size > 0) || arrived(l);
   // The first pub, when it's at the starting station (walked to, no train).
   const firstAtStart = draft.stops[0] && draft.stops[0].crs === draft.startCrs ? draft.stops[0] : null;
   // The first train, from the start (where people can join along the way).
@@ -243,7 +244,7 @@ export function TrainsPage(props: {
                       <Pressable
                         disabled={locked || taken(p.leg)}
                         onPress={() => setSwap(p)}
-                        style={({ pressed }) => [styles.trainCard, (p.tooEarly || !p.train) && styles.trainCardBad, pressed && { opacity: 0.7 }]}
+                        style={({ pressed }) => [styles.trainCard, (p.tooEarly || !p.train) && styles.trainCardBad, taken(p.leg) && styles.trainCardDone, pressed && { opacity: 0.7 }]}
                       >
                         <View style={styles.rowBetween}>
                           <Text style={styles.trainTitle} numberOfLines={1}>
@@ -253,7 +254,7 @@ export function TrainsPage(props: {
                           {!locked && !taken(p.leg) ? (
                             <Text style={styles.change}>Change</Text>
                           ) : taken(p.leg) ? (
-                            <Text style={styles.doneTag}>✅ Taken</Text>
+                            <Text style={styles.doneTag}>✓ Arrived</Text>
                           ) : null}
                         </View>
                         {p.train ? (
@@ -272,19 +273,19 @@ export function TrainsPage(props: {
                             </Text>
                           )}
                           {isFinish && <Text style={[styles.badge, styles.badgeHome]}>{p.leg.toCrs === draft.startCrs ? "Home" : "Last train"}</Text>}
+                          {p.chosen && p.leg.kind === "train" && !taken(p.leg) && (() => {
+                            const r = liveFor(p.leg);
+                            if (!r || !r.found) return null;
+                            const plat = r.platform ? ` · Plat ${r.platform}` : "";
+                            if (r.cancelled) return <Text style={[styles.badge, styles.badgeBad]}>Cancelled</Text>;
+                            const late = r.delay_dep_min ?? 0;
+                            return late > 0 ? (
+                              <Text style={[styles.badge, styles.badgeLate]}>+{late} min · leaves {hhmm(clockMin(draft.trains[p.leg.key].dep) + late)}{plat}</Text>
+                            ) : (
+                              <Text style={[styles.badge, styles.badgeChosen]}>On time{plat}</Text>
+                            );
+                          })()}
                         </View>
-                        {p.chosen && p.leg.kind === "train" && (() => {
-                          const r = liveFor(p.leg);
-                          if (!r || !r.found) return null;
-                          if (r.cancelled) return <Text style={ui.error}>🚨 Cancelled. Change to another train.</Text>;
-                          const late = r.delay_dep_min ?? 0;
-                          const plat = r.platform ? ` · Platform ${r.platform}` : "";
-                          return late > 0 ? (
-                            <Text style={styles.warnText}>🚆 Running {late} min late · now leaves {hhmm(clockMin(draft.trains[p.leg.key].dep) + late)}{plat}</Text>
-                          ) : (
-                            <Text style={styles.liveOk}>🟢 On time{plat}</Text>
-                          );
-                        })()}
                         {p.tooEarly && <Text style={ui.error}>Leaves before you could get there. Pick a later one.</Text>}
                         {!p.tooEarly && p.leg.fromPub && !taken(p.leg) && (() => {
                           const t = timesFor(p.leg.fromPub)?.pubTime;
@@ -599,7 +600,6 @@ const styles = StyleSheet.create({
   badgeSuggested: { backgroundColor: C.goldSoft, color: C.amber },
   warn: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
   warnText: { color: C.amber, fontWeight: "600" },
-  liveOk: { color: C.green, fontWeight: "600" },
   credit: { color: C.muted, fontSize: 10, textAlign: "center", marginTop: 6 },
   timeline: { marginTop: 4 },
   step: { flexDirection: "row", alignItems: "stretch" },
@@ -618,7 +618,10 @@ const styles = StyleSheet.create({
   pubTight: { color: C.amber, fontWeight: "700" },
   trainCard: { backgroundColor: C.card, borderRadius: 12, padding: 12, marginTop: -2, borderWidth: 1.5, borderColor: C.line },
   trainCardBad: { borderColor: C.red },
-  tags: { flexDirection: "row", gap: 6, marginTop: 6 },
+  trainCardDone: { opacity: 0.55 },
+  badgeLate: { backgroundColor: C.goldSoft, color: C.amber },
+  badgeBad: { backgroundColor: "#FBE3E3", color: C.red },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
   badgeHome: { backgroundColor: C.goldSoft, color: C.amber },
   resetLink: { color: C.muted, fontWeight: "700", textDecorationLine: "underline" },
   walk: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, paddingLeft: 6 },
@@ -632,7 +635,7 @@ const styles = StyleSheet.create({
   optionOn: { borderColor: C.green },
   pubTime: { color: C.green, fontWeight: "800", ...tabular },
   pubTimeNext: { color: C.muted, fontWeight: "700", fontSize: 12, ...tabular },
-  doneTag: { color: C.green, fontWeight: "800" },
+  doneTag: { color: C.muted, fontWeight: "700", fontSize: 13 },
   pickups: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line, gap: 4 },
   pickupsTitle: { color: C.ink, fontWeight: "800", fontSize: 13 },
   pickupsHint: { color: C.muted, fontSize: 12, marginBottom: 2 },
