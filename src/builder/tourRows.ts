@@ -1,5 +1,5 @@
 import type { Draft, DraftStop } from "./builderApi";
-import { tourLegs } from "./legs";
+import { tourLegs, type ChosenTrain } from "./legs";
 import { walkBetween } from "./planner";
 import type { ConnectionRow, NodeRow, TourData } from "../planFromDb";
 
@@ -123,4 +123,24 @@ export function previewTourData(d: Draft, stationName: (crs: string) => string):
     stations: [...crs].map((x) => ({ crs: x, name: stationName(x) })),
     live: [],
   } as TourData;
+}
+
+export type ConnRow = { position: number; kind: string; scheduled_dep: string | null; scheduled_arr: string | null };
+
+/**
+ * The trains the tour is really using. A train changed on the tour-day view (e.g. after a delay)
+ * is saved on the tour itself, so the editor takes the times from there, matched leg by leg in
+ * the order they were saved, over the editor's own record.
+ */
+export function trainsInUse(d: Draft, conns: ConnRow[], stationName: (crs: string | null) => string): Record<string, ChosenTrain> {
+  if (!d.startCrs) return d.trains;
+  const finish = d.endCrs ? { crs: d.endCrs, stationName: stationName(d.endCrs) } : null;
+  const trainLegs = tourLegs({ crs: d.startCrs, stationName: stationName(d.startCrs) }, d.stops, finish).filter((l) => l.kind === "train");
+  const trainConns = conns.filter((x) => x.kind === "train" && x.scheduled_dep && x.scheduled_arr);
+  if (!trainConns.length || trainConns.length !== trainLegs.length) return d.trains;
+  const out = { ...d.trains };
+  trainLegs.forEach((l, i) => {
+    out[l.key] = { dep: trainConns[i].scheduled_dep!.slice(0, 5), arr: trainConns[i].scheduled_arr!.slice(0, 5) };
+  });
+  return out;
 }

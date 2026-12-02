@@ -1,7 +1,7 @@
 import { supabase } from "../supabase";
 import type { ChosenTrain } from "./legs";
 import type { TrainOption } from "./planner";
-import { tourRows } from "./tourRows";
+import { tourRows, trainsInUse, type ConnRow } from "./tourRows";
 import type { RegionId } from "./regionStations";
 
 /**
@@ -243,7 +243,7 @@ export async function loadDraft(id: string): Promise<Draft> {
       .eq("crawl_id", id)
       .order("position"),
     supabase.rpc("crawl_admin_code", { p_crawl: id }),
-    supabase.from("crawl_connections").select("id", { count: "exact", head: true }).eq("crawl_id", id),
+    supabase.from("crawl_connections").select("position,kind,scheduled_dep,scheduled_arr").eq("crawl_id", id).order("position"),
   ]);
   if (crawl.error || nodes.error) throw new Error("Couldn't open that tour. Check your signal and try again.");
   const c = crawl.data as {
@@ -276,7 +276,7 @@ export async function loadDraft(id: string): Promise<Draft> {
   const origin = rows.find((n) => n.type === "origin");
   const { data: st } = await supabase.from("stations").select("crs,name");
   const stationName = (crs: string | null) => (st ?? []).find((s: { crs: string }) => s.crs === crs)?.name ?? crs ?? "";
-  return {
+  const draft: Draft = {
     id: c.id,
     name: c.name,
     date: c.crawl_date,
@@ -292,7 +292,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     adminCode: (codes.data as string | null) ?? undefined,
     trains: c.planned_trains ?? {},
     isOwner: !!c.owner_id && c.owner_id === sess.session?.user.id,
-    ready: (conns.count ?? 0) > 0,
+    ready: (conns.data ?? []).length > 0,
     stops: rows
       .filter((n) => n.type === "pub")
       .map((n) => ({
@@ -311,7 +311,10 @@ export async function loadDraft(id: string): Promise<Draft> {
         doneAt: n.completed_at,
       })),
   };
+  draft.trains = trainsInUse(draft, (conns.data ?? []) as ConnRow[], stationName);
+  return draft;
 }
+
 
 /** A save error with the database's reason added, so problems can be fixed. */
 function saveError(what: string, e: { message?: string } | null | undefined): Error {

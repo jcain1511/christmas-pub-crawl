@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Draft, DraftStop } from "./builderApi";
-import { tourRows } from "./tourRows";
+import { tourRows, trainsInUse } from "./tourRows";
 
 const stop = (key: string, crs: string, pubName: string, extra: Partial<DraftStop> = {}): DraftStop => ({
   key, venueId: `v-${key}`, crs, stationName: crs, pubName, street: null, lat: null, lng: null, osmId: null,
@@ -82,5 +82,33 @@ describe("pick-ups along the way", () => {
     const { connections } = tourRows(d, s, "Ashford");
     expect(connections[0].also_board_at).toEqual(d.pickups);
     expect(connections[1].also_board_at).toEqual([]);
+  });
+});
+
+describe("trainsInUse", () => {
+  const stops = [stop("a", "TBW", "Opera House"), stop("b", "RYE", "Waterworks"), stop("c", "RYE", "Ship Inn")];
+  const trains = {
+    "AFK>TBW": { dep: "11:10", arr: "12:00" },
+    "TBW>RYE": { dep: "13:40", arr: "14:40" },
+    "home:RYE>AFK": { dep: "22:30", arr: "22:52" },
+  };
+  const name = (c: string | null) => c ?? "";
+
+  it("takes a train changed on the tour day over the editor's record", () => {
+    const d = draft(stops, trains);
+    const rows = tourRows(d, stops, "Ashford International").connections.map((c) => ({
+      position: c.position as number,
+      kind: c.kind as string,
+      scheduled_dep: (c.scheduled_dep as string) ?? null,
+      scheduled_arr: (c.scheduled_arr as string) ?? null,
+    }));
+    rows[1] = { ...rows[1], scheduled_dep: "14:10:00", scheduled_arr: "15:08:00" };
+    expect(trainsInUse(d, rows, name)["TBW>RYE"]).toEqual({ dep: "14:10", arr: "15:08" });
+    expect(trainsInUse(d, rows, name)["AFK>TBW"]).toEqual(trains["AFK>TBW"]);
+  });
+
+  it("leaves the record alone if the saved trains don't line up", () => {
+    const d = draft(stops, trains);
+    expect(trainsInUse(d, [], name)).toEqual(trains);
   });
 });

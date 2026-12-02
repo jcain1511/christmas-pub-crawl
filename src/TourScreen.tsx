@@ -775,6 +775,7 @@ export function TourScreen({
                   isNext={node.id === nextId}
                   canTick={isAdmin}
                   tick={tickFor(i)}
+                  tight={done[node.id] ? undefined : schedule.warnings.find((w) => w.code === "TIGHT_STOP" && w.nodeId === node.id)?.message}
                   onMarkDone={() => confirmDone(node.id, node.name)}
                   // Test tours only: un-tick to try again.
                   onUndo={data.crawl.is_test ? () => toggleDone(node.id) : undefined}
@@ -902,6 +903,8 @@ function StopCard(props: {
   isNext: boolean;
   canTick: boolean;
   tick: { state: "done" | "open" | "closed" | "none"; note?: string };
+  /** Set when a train change or delay leaves very little time here. */
+  tight?: string;
   onMarkDone: () => void;
   onUndo?: () => void;
   onToggle: () => void;
@@ -962,6 +965,7 @@ function StopCard(props: {
         </Pressable>
       )}
       {tick.state === "closed" && tick.note && <Text style={styles.markDoneNote}>🔒 {tick.note}</Text>}
+      {props.tight && !lastStop && <Text style={styles.tightNote}>⚠️ {props.tight} Tight, so keep an eye on the time.</Text>}
 
       {!done && (
         <>
@@ -1233,6 +1237,7 @@ const styles = StyleSheet.create({
   markDone: { backgroundColor: C.green, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 10 },
   markDoneText: { color: "#fff", fontWeight: "900", fontSize: 16 },
   markDoneNote: { color: C.muted, fontSize: 13, marginTop: 8 },
+  tightNote: { color: C.amber, fontWeight: "700", fontSize: 14, marginTop: 8 },
   centre: { alignItems: "center", justifyContent: "center", padding: 24 },
   loadText: { color: C.muted, marginTop: 14, fontSize: 16, textAlign: "center" },
   linkText: { color: C.muted, textDecorationLine: "underline" },

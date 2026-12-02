@@ -7,6 +7,8 @@ import { findStation } from "./regionStations";
 import type { ChosenTrain, Leg } from "./legs";
 import { MIN_PUB_MINUTES, TRAIN_WINDOW_DAYS, hhmm, planTour, trainsOpenOn, type PlannedLeg, type TrainOption } from "./planner";
 import { Button, ui } from "./ui";
+import { supabase } from "../supabase";
+import { liveKey, type LiveRow } from "../planFromDb";
 
 /**
  * Page 2: the trains. Suggests a train for every journey from the planned
@@ -45,6 +47,45 @@ export function TrainsPage(props: {
   const [error, setError] = useState<string | null>(null);
   const [validTo, setValidTo] = useState<string | null | undefined>(undefined);
   const [swap, setSwap] = useState<PlannedLeg | null>(null);
+
+  // On the tour day: live running for the chosen trains, and which have already gone.
+  const [live, setLive] = useState<Map<string, LiveRow>>(new Map());
+  const [nowMin, setNowMin] = useState<number | null>(null);
+  useEffect(() => {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+    if (draft.date !== today) {
+      setNowMin(draft.date < today ? Infinity : null);
+      return;
+    }
+    let on = true;
+    const tick = async () => {
+      const d = new Date();
+      setNowMin(d.getHours() * 60 + d.getMinutes());
+      const { data } = await supabase
+        .from("service_cache")
+        .select("service_key,found,delay_dep_min,delay_arr_min,cancelled,platform,status_text,fetched_at")
+        .eq("service_date", draft.date);
+      if (on && data) setLive(new Map((data as LiveRow[]).map((r) => [r.service_key, r])));
+    };
+    tick();
+    const t = setInterval(tick, 60_000);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [draft.date]);
+  const liveFor = (l: Leg) => {
+    const t = draft.trains[l.key];
+    return t ? live.get(liveKey(l.fromCrs, l.toCrs, t.dep)) : undefined;
+  };
+  const clockMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  // A chosen train has gone once its (live) departure time has passed on the day.
+  const departed = (l: Leg) => {
+    const t = draft.trains[l.key];
+    if (!t || nowMin == null) return false;
+    const r = liveFor(l);
+    return clockMin(t.dep) + (r?.delay_dep_min ?? 0) < nowMin;
+  };
 
   // Load the day's trains for every journey (once per pair of stations).
   const londonToday = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
@@ -128,7 +169,7 @@ export function TrainsPage(props: {
   // left), or the first train once the tour's started.
   const done = props.doneStops ?? new Set<string>();
   const taken = (l: Leg) =>
-    (!!l.toPub && done.has(l.toPub)) || (!!l.fromPub && done.has(l.fromPub)) || (!l.fromPub && done.size > 0);
+    (!!l.toPub && done.has(l.toPub)) || (!!l.fromPub && done.has(l.fromPub)) || (!l.fromPub && done.size > 0) || departed(l);
   // The first pub, when it's at the starting station (walked to, no train).
   const firstAtStart = draft.stops[0] && draft.stops[0].crs === draft.startCrs ? draft.stops[0] : null;
   // The first train, from the start (where people can join along the way).
@@ -232,7 +273,25 @@ export function TrainsPage(props: {
                           )}
                           {isFinish && <Text style={[styles.badge, styles.badgeHome]}>{p.leg.toCrs === draft.startCrs ? "Home" : "Last train"}</Text>}
                         </View>
+                        {p.chosen && p.leg.kind === "train" && (() => {
+                          const r = liveFor(p.leg);
+                          if (!r || !r.found) return null;
+                          if (r.cancelled) return <Text style={ui.error}>🚨 Cancelled. Change to another train.</Text>;
+                          const late = r.delay_dep_min ?? 0;
+                          const plat = r.platform ? ` · Platform ${r.platform}` : "";
+                          return late > 0 ? (
+                            <Text style={styles.warnText}>🚆 Running {late} min late · now leaves {hhmm(clockMin(draft.trains[p.leg.key].dep) + late)}{plat}</Text>
+                          ) : (
+                            <Text style={styles.liveOk}>🟢 On time{plat}</Text>
+                          );
+                        })()}
                         {p.tooEarly && <Text style={ui.error}>Leaves before you could get there. Pick a later one.</Text>}
+                        {!p.tooEarly && p.leg.fromPub && !taken(p.leg) && (() => {
+                          const t = timesFor(p.leg.fromPub)?.pubTime;
+                          return t != null && t < 15 ? (
+                            <Text style={styles.warnText}>⚠️ Only {mins(Math.max(0, t))} at {p.leg.fromPub} with this train.</Text>
+                          ) : null;
+                        })()}
                         {first === p && (
                           <Pickups
                             from={p.leg.fromCrs}
@@ -540,6 +599,7 @@ const styles = StyleSheet.create({
   badgeSuggested: { backgroundColor: C.goldSoft, color: C.amber },
   warn: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
   warnText: { color: C.amber, fontWeight: "600" },
+  liveOk: { color: C.green, fontWeight: "600" },
   credit: { color: C.muted, fontSize: 10, textAlign: "center", marginTop: 6 },
   timeline: { marginTop: 4 },
   step: { flexDirection: "row", alignItems: "stretch" },
