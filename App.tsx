@@ -1,4 +1,5 @@
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
 import { useCallback, useEffect, useState } from "react";
 import { forgetJoined, getJoined, leaveTour, rememberJoined, type Joined } from "./src/api";
 import { clearAllAlerts } from "./src/notifications";
@@ -19,6 +20,8 @@ import { TourScreen } from "./src/TourScreen";
  * signed in also appear under My tours.
  */
 export default function App() {
+  // The departure-board lettering (bundled with the app).
+  const [fontsLoaded] = useFonts({ "Doto-Black": require("./assets/fonts/Doto-Black.ttf") });
   const [joined, setJoined] = useState<Joined | null | undefined>(undefined);
   // Where the front page opens (My tours for signed-in organisers, a tour's settings, …).
   const [builder, setBuilder] = useState<null | BuilderStart>(null);
@@ -77,6 +80,7 @@ export default function App() {
     setBuilder({ editId: id, page: "stops" });
   }, [joined]);
 
+  if (!fontsLoaded) return null;
   if (joined === undefined) {
     return <LoadingScreen />;
   }

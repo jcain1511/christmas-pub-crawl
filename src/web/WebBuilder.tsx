@@ -9,7 +9,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { LegalLinks } from "../Legal";
-import { C, MONO } from "../theme";
+import { C } from "../theme";
+import { Board, CallingAt, Dot } from "../Board";
 import { TourEditor } from "../builder/TourEditor";
 import { Button, Header, ui } from "../builder/ui";
 import { findStation } from "../builder/regionStations";
@@ -54,30 +55,41 @@ export function WebBuilder() {
 
   return (
     <ScrollView style={styles.home} contentContainerStyle={styles.homeBody}>
-      <View style={styles.board}>
-        <Text style={styles.boardLine}>● CALLING AT: PUBS ●</Text>
-        <Text style={styles.brand}>CHUGALONG</Text>
-        <Text style={styles.tag}>Plan a pub crawl by train in minutes. We work out the trains, the walks and your time in each pub.</Text>
-        <View style={styles.rows}>
-          {[
-            ["1", "Pick your pubs", "Choose where you're starting, then the pubs you want to visit."],
-            ["2", "We sort the trains", "Real timetables, walking times and how long you get in each pub."],
-            ["3", "Get your code", "Everyone joins in the app on the day, with live trains and alerts."],
-          ].map(([n, t, d]) => (
-            <View key={n} style={styles.row}>
-              <Text style={styles.rowNum}>{n}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>{t}</Text>
-                <Text style={styles.rowText}>{d}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-        <Pressable onPress={() => setPage("build")} style={({ pressed }) => [styles.cta, pressed && { opacity: 0.8 }]}>
-          <Text style={styles.ctaText}>{hasDraft ? "Carry on with your tour  →" : "Start planning, it's free  →"}</Text>
-        </Pressable>
-        <Text style={styles.small}>Only pay {PRICE} when you're happy with your tour.</Text>
+      <View style={{ gap: 4 }}>
+        <Dot style={styles.brand}>CHUGALONG</Dot>
+        <Text style={styles.brandSub}>Pub crawls by train</Text>
       </View>
+
+      <Board>
+        <View style={styles.boardRow}>
+          <Dot dim style={[styles.cell, styles.colTime]}>Time</Dot>
+          <Dot dim style={[styles.cell, styles.colDest]}>Destination</Dot>
+          <Dot dim style={[styles.cell, styles.colExp]}>Exp</Dot>
+        </View>
+        {[
+          ["11:00", "Pick your pubs"],
+          ["11:42", "Sort the trains"],
+          ["12:15", "Get your code"],
+        ].map(([t, d]) => (
+          <View key={t} style={styles.boardRow}>
+            <Dot style={[styles.cell, styles.colTime]}>{t}</Dot>
+            <Dot style={[styles.cell, styles.colDest]} numberOfLines={1}>{d}</Dot>
+            <Dot style={[styles.cell, styles.colExp]}>On time</Dot>
+          </View>
+        ))}
+        <View style={styles.boardRule} />
+        <CallingAt stops={["The Railway Tavern", "The Kings Arms", "The Crown", "The Red Lion"]} />
+      </Board>
+
+      <Text style={styles.tag}>
+        Choose your pubs and we work out the trains, the walks and your time in each one. On the day, everyone follows it live in the
+        app, with delays and a ten-minute warning before you need to leave.
+      </Text>
+
+      <Pressable onPress={() => setPage("build")} style={({ pressed }) => [styles.cta, pressed && { opacity: 0.85 }]}>
+        <Text style={styles.ctaText}>{hasDraft ? "Carry on with your tour  →" : "Start planning, it's free  →"}</Text>
+      </Pressable>
+      <Text style={styles.small}>Only pay {PRICE} when you're happy with your tour.</Text>
       <LegalLinks light />
     </ScrollView>
   );
@@ -114,21 +126,30 @@ function Checkout({ draft, onBack }: { draft: Draft; onBack: () => void }) {
     <View style={ui.screen}>
       <Header title="Save your tour" sub="Nearly there" onBack={onBack} />
       <ScrollView contentContainerStyle={ui.body} keyboardShouldPersistTaps="handled">
-        <View style={styles.summary}>
-          <Text style={styles.sumKicker}>YOUR TOUR</Text>
+        <Board>
+          {!!draft.name && <Dot dim style={styles.sumKicker}>Your pub crawl</Dot>}
           <Text style={styles.sumTitle}>{draft.name || "Your pub crawl"}</Text>
-          <Text style={styles.sumText}>{day}</Text>
           <Text style={styles.sumText}>
-            {draft.stops.length} {draft.stops.length === 1 ? "pub" : "pubs"} · {trains.length}{" "}
-            {trains.length === 1 ? "train" : "trains"}
+            {day}
             {start ? ` · from ${start.name}` : ""}
           </Text>
-          {chosen < trains.length && (
-            <Text style={styles.sumWarn}>
-              {trains.length - chosen} {trains.length - chosen === 1 ? "train is" : "trains are"} still our suggestion. You can change them any time.
-            </Text>
-          )}
-        </View>
+          <View style={styles.boardRule} />
+          <Dot style={styles.callingHead}>Calling at:</Dot>
+          {draft.stops.map((st) => (
+            <View key={st.key} style={styles.callRow}>
+              <Dot style={styles.callPub}>{st.pubName}</Dot>
+              <Dot dim style={styles.callStation}>{st.stationName}</Dot>
+            </View>
+          ))}
+          {(finish ?? start) && <Dot dim style={styles.callStation}>then {finish ? "on" : "back"} to {(finish ?? start)!.name}</Dot>}
+        </Board>
+        <Text style={styles.disclaimer}>
+          {trains.length} {trains.length === 1 ? "train" : "trains"}
+          {chosen < trains.length ? ` (${trains.length - chosen} still our suggestion)` : ""}
+          . Trains come from the published timetable and can change, so you can swap them right up to the day. Live times, delays and
+          platforms show in the app from two hours before each train. Chugalong doesn't sell train tickets: check you have the right ones
+          before you travel.
+        </Text>
 
         <Text style={styles.label}>Your email</Text>
         <TextInput
@@ -164,24 +185,27 @@ function Checkout({ draft, onBack }: { draft: Draft; onBack: () => void }) {
 
 const styles = StyleSheet.create({
   home: { flex: 1, backgroundColor: C.red },
-  homeBody: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 18 },
-  board: { gap: 14 },
-  boardLine: { color: C.yellow, fontFamily: MONO, fontWeight: "700", letterSpacing: 2, textAlign: "center", opacity: 0.85 },
-  brand: { color: C.yellow, fontFamily: MONO, fontWeight: "800", fontSize: 40, letterSpacing: 4, textAlign: "center" },
-  tag: { color: C.headerSoft, fontSize: 17, lineHeight: 24, textAlign: "center" },
-  rows: { borderTopWidth: 1, borderColor: "#2E2E2E", marginTop: 6 },
-  row: { flexDirection: "row", gap: 14, paddingVertical: 14, borderBottomWidth: 1, borderColor: "#2E2E2E" },
-  rowNum: { color: C.yellow, fontFamily: MONO, fontSize: 22, fontWeight: "800", width: 22 },
-  rowTitle: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  rowText: { color: C.headerSoft, fontSize: 14, marginTop: 2, lineHeight: 20 },
-  cta: { backgroundColor: C.yellow, borderRadius: 14, paddingVertical: 16, alignItems: "center", marginTop: 6 },
+  homeBody: { flexGrow: 1, justifyContent: "center", padding: 22, gap: 20 },
+  brand: { fontSize: 46, letterSpacing: 2, textAlign: "center" },
+  brandSub: { color: C.headerSoft, fontSize: 16, textAlign: "center" },
+  boardRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
+  cell: { fontSize: 15, letterSpacing: 0 },
+  colTime: { width: 50 },
+  colDest: { flex: 1 },
+  colExp: { width: 72, textAlign: "right" },
+  boardRule: { height: 1, backgroundColor: "#2A2720", marginVertical: 4 },
+  tag: { color: C.headerSoft, fontSize: 16, lineHeight: 24, textAlign: "center" },
+  cta: { backgroundColor: C.yellow, borderRadius: 14, paddingVertical: 16, alignItems: "center" },
   ctaText: { color: C.red, fontSize: 17, fontWeight: "900" },
-  small: { color: C.headerSoft, fontSize: 13, textAlign: "center" },
-  summary: { backgroundColor: C.red, borderRadius: 16, padding: 18, gap: 4, marginBottom: 6 },
-  sumKicker: { color: C.yellow, fontFamily: MONO, fontSize: 12, fontWeight: "700", letterSpacing: 2 },
+  small: { color: C.headerSoft, fontSize: 13, textAlign: "center", marginTop: -8 },
+  sumKicker: { fontSize: 14 },
   sumTitle: { color: "#fff", fontSize: 22, fontWeight: "800" },
   sumText: { color: C.headerSoft, fontSize: 14 },
-  sumWarn: { color: C.yellow, fontSize: 13, marginTop: 6 },
+  callingHead: { fontSize: 18 },
+  callRow: { paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: "#3A352A", marginLeft: 2, paddingVertical: 2 },
+  callPub: { fontSize: 17 },
+  callStation: { fontSize: 13 },
+  disclaimer: { color: C.muted, fontSize: 13, lineHeight: 19 },
   label: { color: C.ink, fontSize: 15, fontWeight: "800" },
   help: { color: C.muted, fontSize: 13 },
   tickRow: { flexDirection: "row", gap: 12, alignItems: "flex-start", marginTop: 4 },

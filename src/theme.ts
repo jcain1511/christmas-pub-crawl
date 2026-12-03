@@ -11,10 +11,11 @@ export const C = {
   card: "#FFFFFF",
   ink: "#141414",
   muted: "#6B675E",
-  red: "#111111", // board black (headers, buttons, links)
-  redDark: "#2A2A2A",
-  yellow: "#FFC20E", // dot-matrix yellow
-  headerSoft: "#C9C2AA", // quieter text on the black board
+  red: "#1C1B18", // board charcoal (headers, buttons, links)
+  redDark: "#2E2C27",
+  board: "#0D0D0B", // the lit board itself
+  yellow: "#FFB000", // dot-matrix amber
+  headerSoft: "#BDB5A0", // quieter text on the board
   green: "#1E8E4E", // on time / done
   greenSoft: "#E1F3E7",
   gold: "#F2B300", // "up next" highlights
@@ -24,5 +25,8 @@ export const C = {
   bad: "#C53B3B", // cancellations and errors
 };
 
-/** Board-style lettering. */
+/** Departure-board dot-matrix lettering (Doto, SIL Open Font Licence, bundled in the app). */
+export const DOT = "Doto-Black";
+
+/** Monospace fallback lettering. */
 export const MONO = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });

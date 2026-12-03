@@ -26,7 +26,7 @@ import { PubPicker } from "./PubPicker";
 import { buildRoute, routeOrigin } from "./route";
 import { RouteMap, RouteStrip } from "./RouteBoard";
 import { TrainPicker } from "./TrainPicker";
-import { C, MONO } from "./theme";
+import { C, DOT } from "./theme";
 
 type TrainConn = Extract<Connection, { kind: "train" }>;
 
@@ -1253,7 +1253,7 @@ const styles = StyleSheet.create({
 
   headerPreview: { paddingTop: 14 },
   header: { backgroundColor: C.red, paddingTop: 52, paddingBottom: 16, paddingHorizontal: 20, borderBottomWidth: 6, borderBottomColor: C.yellow },
-  snow: { color: C.yellow, fontFamily: MONO, letterSpacing: 2, fontWeight: "700", fontSize: 12, textAlign: "center", marginBottom: 8, opacity: 0.8 },
+  snow: { color: C.yellow, fontFamily: DOT, letterSpacing: 2, fontSize: 12, textAlign: "center", marginBottom: 8, opacity: 0.8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { color: C.yellow, fontSize: 23, fontWeight: "800" },
   subtitle: { color: C.headerSoft, marginTop: 3 },

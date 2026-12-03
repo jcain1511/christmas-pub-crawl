@@ -340,15 +340,27 @@ export function TourEditor({
         </Section>
 
         <Section title="Area">
-          <View style={styles.chips}>
-            {REGIONS.map((r) => (
-              <View key={r.id} style={[styles.chip, draft.region === r.id && styles.chipOn]}>
-                <Text style={[styles.chipText, draft.region === r.id && styles.chipTextOn]}>
-                  {r.name} · {r.sub}
-                </Text>
-              </View>
-            ))}
-          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.areas}>
+            {REGIONS.map((r) => {
+              const on = draft.region === r.id;
+              return (
+                <Pressable
+                  key={r.id}
+                  onPress={() => update({ region: r.id })}
+                  style={[styles.area, on && styles.areaOn]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                >
+                  <Text style={[styles.areaName, on && styles.areaNameOn]} numberOfLines={1}>
+                    {r.name}
+                  </Text>
+                  <Text style={[styles.areaSub, on && styles.areaSubOn]} numberOfLines={2}>
+                    {r.sub.replace(" & ", " and ")}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
           <Text style={ui.hint}>More areas coming.</Text>
         </Section>
 
@@ -914,6 +926,13 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line },
   chipOn: { backgroundColor: C.red, borderColor: C.red },
+  areas: { gap: 8, paddingRight: 8 },
+  area: { width: 112, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line },
+  areaOn: { backgroundColor: C.red, borderColor: C.red },
+  areaName: { color: C.ink, fontWeight: "800", fontSize: 15 },
+  areaNameOn: { color: C.yellow },
+  areaSub: { color: C.muted, fontSize: 12, marginTop: 2, lineHeight: 16 },
+  areaSubOn: { color: C.headerSoft },
   chipText: { color: C.ink, fontWeight: "700" },
   chipTextOn: { color: "#fff" },
   stopName: { fontSize: 17, fontWeight: "800", color: C.ink },

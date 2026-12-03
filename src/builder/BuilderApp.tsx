@@ -5,7 +5,7 @@ import { Alert } from "../dialog";
 import { StatusBar } from "expo-status-bar";
 import { AgreeLine, LegalLinks } from "../Legal";
 import { forgetJoined, joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
-import { C, MONO } from "../theme";
+import { C, DOT } from "../theme";
 import {
   getAccount,
   createAccount,
@@ -729,8 +729,8 @@ const styles = StyleSheet.create({
   exitText: { color: C.headerSoft, fontSize: 16, fontWeight: "600" },
   inner: { flex: 1, justifyContent: "center", padding: 24 },
   logo: { fontSize: 44, textAlign: "center" },
-  snow: { color: C.yellow, fontFamily: MONO, letterSpacing: 2, fontWeight: "700", textAlign: "center", marginBottom: 12, opacity: 0.8 },
-  big: { color: C.yellow, fontFamily: MONO, fontSize: 32, fontWeight: "800", letterSpacing: 2, textAlign: "center", marginTop: 6 },
+  snow: { color: C.yellow, fontFamily: DOT, letterSpacing: 2, textAlign: "center", marginBottom: 12, opacity: 0.8 },
+  big: { color: C.yellow, fontFamily: DOT, fontSize: 32, letterSpacing: 2, textAlign: "center", marginTop: 6 },
   tag: { color: C.headerSoft, textAlign: "center", marginTop: 2, marginBottom: 24 },
   card: { backgroundColor: C.bg, borderRadius: 18, padding: 18 },
   cardTitle: { fontSize: 18, fontWeight: "800", color: C.ink, marginBottom: 8 },

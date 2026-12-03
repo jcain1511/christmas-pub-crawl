@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
-import { C } from "../theme";
+import { C, DOT } from "../theme";
 
 /** Small building blocks shared by the tour builder's screens. */
 
@@ -80,10 +80,10 @@ const tabular = { fontVariant: ["tabular-nums" as const] };
 
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: TOP, paddingHorizontal: 18, paddingBottom: 14, backgroundColor: C.red },
+  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: TOP, paddingHorizontal: 18, paddingBottom: 14, backgroundColor: C.red, borderBottomWidth: 4, borderBottomColor: C.yellow },
   back: { paddingRight: 4 },
   backText: { color: "#fff", fontSize: 34, fontWeight: "300", marginTop: -4 },
-  title: { color: C.yellow, fontSize: 22, fontWeight: "800" },
+  title: { color: C.yellow, fontFamily: DOT, fontSize: 24, letterSpacing: 0.5, textShadowColor: "rgba(255,176,0,0.45)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } },
   sub: { color: C.headerSoft, marginTop: 2 },
   body: { padding: 18, paddingBottom: 60, gap: 14 },
   card: { backgroundColor: C.card, borderRadius: 14, padding: 14 },
