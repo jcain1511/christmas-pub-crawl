@@ -15,7 +15,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#111111",
+        "backgroundColor": "#1F4D3A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -30,8 +30,8 @@
       "favicon": "./assets/favicon.png",
       "name": "Chugalong \u2014 plan a pub crawl by train",
       "shortName": "Chugalong",
-      "themeColor": "#111111",
-      "backgroundColor": "#111111",
+      "themeColor": "#1F4D3A",
+      "backgroundColor": "#F4EEE1",
       "output": "single",
       "bundler": "metro"
     },
@@ -40,7 +40,7 @@
       [
         "expo-notifications",
         {
-          "color": "#111111",
+          "color": "#1F4D3A",
           "sounds": [
             "./assets/sounds/leave_now.wav",
             "./assets/sounds/ten_minutes.wav"

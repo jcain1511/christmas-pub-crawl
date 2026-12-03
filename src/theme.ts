@@ -1,32 +1,33 @@
 import { Platform } from "react-native";
 
 /**
- * Chugalong palette shared by every screen — the black and yellow
- * "Calling at" departure-board look, with light cards for reading.
+ * Chugalong palette shared by every screen — pub heritage: racing green,
+ * cream and brass, like a classic pub sign.
  * (Key names are kept from the Christmas version so the screens didn't need
- * rewriting: `red` is now board black; real errors use `bad`.)
+ * rewriting: `red` is now racing green; real errors use `bad`.)
  */
 export const C = {
-  bg: "#F3F0E8", // warm off-white
-  card: "#FFFFFF",
-  ink: "#141414",
-  muted: "#6B675E",
-  red: "#1C1B18", // board charcoal (headers, buttons, links)
-  redDark: "#2E2C27",
-  board: "#0D0D0B", // the lit board itself
-  yellow: "#FFB000", // dot-matrix amber
-  headerSoft: "#BDB5A0", // quieter text on the board
-  green: "#1E8E4E", // on time / done
-  greenSoft: "#E1F3E7",
-  gold: "#F2B300", // "up next" highlights
-  goldSoft: "#FFF5CC",
-  line: "#E4DED2",
-  amber: "#D98200", // delays
-  bad: "#C53B3B", // cancellations and errors
+  bg: "#F4EEE1", // pub cream
+  card: "#FFFDF8",
+  ink: "#1F2A22",
+  muted: "#6E6A5C",
+  red: "#1F4D3A", // racing green (headers, buttons, links)
+  redDark: "#173B2C",
+  board: "#1F4D3A", // the pub sign
+  cream: "#F4EEE1", // lettering on the sign
+  yellow: "#C9A227", // brass
+  headerSoft: "#D9CFA8", // quieter text on green
+  green: "#2E7D4F", // on time / done
+  greenSoft: "#E3F0E6",
+  gold: "#C9A227", // "up next" highlights
+  goldSoft: "#F6EDD0",
+  line: "#E2D9C3",
+  amber: "#C77700", // delays
+  bad: "#B3362C", // cancellations and errors
 };
 
-/** Departure-board dot-matrix lettering (Doto, SIL Open Font Licence, bundled in the app). */
-export const DOT = "Doto-Black";
+/** Pub-sign lettering (DM Serif Display, SIL Open Font Licence, bundled in the app). */
+export const SIGN = "DMSerifDisplay";
 
 /** Monospace fallback lettering. */
 export const MONO = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });

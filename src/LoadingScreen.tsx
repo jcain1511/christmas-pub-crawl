@@ -1,7 +1,7 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Dimensions, Easing, StyleSheet, Text, View } from "react-native";
-import { C, DOT } from "./theme";
+import { C, SIGN } from "./theme";
 
 const LINES = [
   "Checking the trains…",
@@ -45,7 +45,7 @@ export function LoadingScreen({ message }: { message?: string }) {
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
-      <Text style={styles.snow}>● CALLING AT: PUBS ●</Text>
+      <Text style={styles.snow}>EST. 2026</Text>
       <Text style={styles.title}>🍺 Chugalong</Text>
       <View style={styles.track}>
         <Animated.Text style={[styles.train, { transform: [{ translateX: x }, { translateY: y }] }]}>🚂🚃🍺</Animated.Text>
@@ -58,8 +58,8 @@ export function LoadingScreen({ message }: { message?: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.red, alignItems: "center", justifyContent: "center", padding: 24 },
-  snow: { color: C.yellow, fontFamily: DOT, fontSize: 13, letterSpacing: 2, marginBottom: 18, opacity: 0.9 },
-  title: { color: C.yellow, fontFamily: DOT, fontSize: 26, letterSpacing: 2, textAlign: "center" },
+  snow: { color: C.yellow, fontWeight: "700", fontSize: 13, letterSpacing: 2, marginBottom: 18, opacity: 0.9 },
+  title: { color: C.cream, fontFamily: SIGN, fontSize: 32, textAlign: "center" },
   track: { width: "100%", height: 70, justifyContent: "flex-end", marginTop: 28, overflow: "hidden" },
   train: { position: "absolute", bottom: 10, fontSize: 38 },
   rails: { height: 4, backgroundColor: C.gold, borderRadius: 2, opacity: 0.8 },

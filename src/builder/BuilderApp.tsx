@@ -5,7 +5,7 @@ import { Alert } from "../dialog";
 import { StatusBar } from "expo-status-bar";
 import { AgreeLine, LegalLinks } from "../Legal";
 import { forgetJoined, joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
-import { C, DOT } from "../theme";
+import { C, SIGN } from "../theme";
 import {
   getAccount,
   createAccount,
@@ -197,7 +197,7 @@ function Landing(props: {
         </Pressable>
       )}
       <View style={styles.inner}>
-        <Text style={styles.snow}>● CALLING AT: PUBS ●</Text>
+        <Text style={styles.snow}>EST. 2026</Text>
         <Text style={styles.logo}>🍺🚆</Text>
         <Text style={styles.big}>Chugalong</Text>
         <Text style={styles.tag}>Pub crawls by train, live on the day</Text>
@@ -729,8 +729,8 @@ const styles = StyleSheet.create({
   exitText: { color: C.headerSoft, fontSize: 16, fontWeight: "600" },
   inner: { flex: 1, justifyContent: "center", padding: 24 },
   logo: { fontSize: 44, textAlign: "center" },
-  snow: { color: C.yellow, fontFamily: DOT, letterSpacing: 2, textAlign: "center", marginBottom: 12, opacity: 0.8 },
-  big: { color: C.yellow, fontFamily: DOT, fontSize: 32, letterSpacing: 2, textAlign: "center", marginTop: 6 },
+  snow: { color: C.yellow, fontWeight: "700", letterSpacing: 2, textAlign: "center", marginBottom: 12, opacity: 0.8 },
+  big: { color: C.cream, fontFamily: SIGN, fontSize: 40, textAlign: "center", marginTop: 6 },
   tag: { color: C.headerSoft, textAlign: "center", marginTop: 2, marginBottom: 24 },
   card: { backgroundColor: C.bg, borderRadius: 18, padding: 18 },
   cardTitle: { fontSize: 18, fontWeight: "800", color: C.ink, marginBottom: 8 },

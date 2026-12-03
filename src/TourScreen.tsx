@@ -26,7 +26,7 @@ import { PubPicker } from "./PubPicker";
 import { buildRoute, routeOrigin } from "./route";
 import { RouteMap, RouteStrip } from "./RouteBoard";
 import { TrainPicker } from "./TrainPicker";
-import { C, DOT } from "./theme";
+import { C, SIGN } from "./theme";
 
 type TrainConn = Extract<Connection, { kind: "train" }>;
 
@@ -580,7 +580,7 @@ export function TourScreen({
       </Modal>
 
       <View style={[styles.header, preview && styles.headerPreview]}>
-        <Text style={styles.snow}>● CALLING AT: PUBS ●</Text>
+        <Text style={styles.snow}>EST. 2026</Text>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>🍺 {data.crawl.name}</Text>
@@ -1253,9 +1253,9 @@ const styles = StyleSheet.create({
 
   headerPreview: { paddingTop: 14 },
   header: { backgroundColor: C.red, paddingTop: 52, paddingBottom: 16, paddingHorizontal: 20, borderBottomWidth: 6, borderBottomColor: C.yellow },
-  snow: { color: C.yellow, fontFamily: DOT, letterSpacing: 2, fontSize: 12, textAlign: "center", marginBottom: 8, opacity: 0.8 },
+  snow: { color: C.yellow, fontWeight: "700", letterSpacing: 2, fontSize: 12, textAlign: "center", marginBottom: 8, opacity: 0.8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  title: { color: C.yellow, fontSize: 23, fontWeight: "800" },
+  title: { color: C.cream, fontFamily: SIGN, fontSize: 26 },
   subtitle: { color: C.headerSoft, marginTop: 3 },
   cog: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.redDark, alignItems: "center", justifyContent: "center" },
   cogOpen: { backgroundColor: C.green },

@@ -20,8 +20,8 @@ import { TourScreen } from "./src/TourScreen";
  * signed in also appear under My tours.
  */
 export default function App() {
-  // The departure-board lettering (bundled with the app).
-  const [fontsLoaded] = useFonts({ "Doto-Black": require("./assets/fonts/Doto-Black.ttf") });
+  // The pub-sign lettering (bundled with the app).
+  const [fontsLoaded] = useFonts({ DMSerifDisplay: require("./assets/fonts/DMSerifDisplay.ttf") });
   const [joined, setJoined] = useState<Joined | null | undefined>(undefined);
   // Where the front page opens (My tours for signed-in organisers, a tour's settings, …).
   const [builder, setBuilder] = useState<null | BuilderStart>(null);

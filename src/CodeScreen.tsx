@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { joinWithCode, savedName, type Joined } from "./api";
-import { C, DOT } from "./theme";
+import { C, SIGN } from "./theme";
 
 /** Opens the tour builder preview instead of joining a tour. */
 const BUILDER_CODE = "JODIE-TEST";
@@ -47,7 +47,7 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={styles.inner}>
-        <Text style={styles.snow}>● CALLING AT: PUBS ●</Text>
+        <Text style={styles.snow}>EST. 2026</Text>
         <Text style={styles.logo}>🍺🚆</Text>
         <Text style={styles.title}>Chugalong</Text>
         <Text style={styles.subtitle}>Pub crawls by train, live on the day</Text>
@@ -105,9 +105,9 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.red },
   inner: { flex: 1, justifyContent: "center", padding: 24 },
-  snow: { color: C.yellow, fontFamily: DOT, letterSpacing: 2, textAlign: "center", marginBottom: 16, opacity: 0.8 },
+  snow: { color: C.yellow, fontWeight: "700", letterSpacing: 2, textAlign: "center", marginBottom: 16, opacity: 0.8 },
   logo: { fontSize: 44, textAlign: "center" },
-  title: { color: C.yellow, fontFamily: DOT, fontSize: 32, letterSpacing: 2, textAlign: "center", marginTop: 8 },
+  title: { color: C.cream, fontFamily: SIGN, fontSize: 40, textAlign: "center", marginTop: 8 },
   subtitle: { color: C.headerSoft, textAlign: "center", marginTop: 4, marginBottom: 28 },
   card: { backgroundColor: C.bg, borderRadius: 18, padding: 20, borderBottomWidth: 6, borderBottomColor: C.green },
   label: { fontSize: 16, fontWeight: "700", color: C.ink, marginBottom: 10 },
