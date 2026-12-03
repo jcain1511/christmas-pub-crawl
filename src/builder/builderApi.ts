@@ -110,6 +110,14 @@ export interface TourSummary {
   role: "admin" | "member";
   is_owner: boolean;
   people: number | null; // organisers only
+  is_test?: boolean;
+  test_paused?: boolean;
+}
+
+/** Switch a test tour off (it stops moving to today, no alerts) or back on (today, reset). */
+export async function setTestPaused(id: string, paused: boolean): Promise<void> {
+  const { error } = await supabase.rpc("set_test_paused", { p_crawl: id, p_paused: paused });
+  if (error) throw new Error(paused ? "Couldn't switch the test tour off. Try again." : "Couldn't switch the test tour on. Try again.");
 }
 
 /** Leave a tour you joined. Before its date you're taken off; after, it stays counted but leaves your list. */
