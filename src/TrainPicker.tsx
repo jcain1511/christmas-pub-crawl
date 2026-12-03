@@ -85,6 +85,8 @@ export function TrainPicker(props: {
       : null;
 
   const [options, setOptions] = useState<TrainOption[] | null>(null);
+  // On the day: timetabled trains beyond the live board's 2 hours, so there's always a later option to see.
+  const [later, setLater] = useState<TrainOption[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -92,6 +94,7 @@ export function TrainPicker(props: {
   const load = useCallback(async () => {
     setError(null);
     setOptions(null);
+    setLater([]);
     try {
       if (timetableDate) {
         const all = await trainsBetween(t.fromCrs, t.toCrs, timetableDate);
@@ -121,6 +124,34 @@ export function TrainPicker(props: {
       const r = await getTrainOptions({ crawlId, from: t.fromCrs, to: t.toCrs, dep: current });
       setOptions(r.options);
       setNote(r.note);
+      // Later trains from the timetable: past the end of the live board, within the same window.
+      try {
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+        const d = new Date();
+        const now = d.getHours() * 60 + d.getMinutes();
+        const base = parseHHMM(current)!;
+        const lastLive = Math.max(now + 120, ...r.options.map((o) => parseHHMM(o.dep) ?? 0));
+        const all = await trainsBetween(t.fromCrs, t.toCrs, today);
+        setLater(
+          all
+            .filter((o) => o.dep > lastLive && o.dep - base <= 90)
+            .map((o) => ({
+              dep: formatHHMM(o.dep),
+              arr: formatHHMM(o.arr),
+              expectedDep: null,
+              expectedArr: null,
+              delayMin: null,
+              cancelled: false,
+              status: null,
+              platform: null,
+              destination: o.dest,
+              operator: null,
+              minsAway: o.dep - now,
+            }))
+        );
+      } catch {
+        // Fine without them: the live list still shows.
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't get live trains.");
     }
@@ -161,6 +192,64 @@ export function TrainPicker(props: {
       },
     ]
     );
+
+  const row = (o: TrainOption, notLive: boolean) => {
+    const isCurrent = o.dep === current;
+    const isOriginal = original?.dep === o.dep;
+    const late = !o.cancelled && (o.delayMin ?? 0) > 0;
+    const disabled = o.cancelled || isCurrent || saving || !o.arr;
+    const times = o.arr && !o.cancelled ? pubTimesWith(plan, legIndex, o) : null;
+    return (
+      <Pressable
+        key={o.dep + (o.destination ?? "")}
+        disabled={disabled}
+        onPress={() =>
+          choose(
+                        o.dep,
+                        o.arr!,
+                        `${from} ${o.dep} → ${to} ${o.arr}${o.platform ? ` · Platform ${o.platform}` : ""}` +
+                          (notLive && !timetableDate
+                            ? "\n\n⚠️ Not on the live board yet, so we can't see if it's running. Check National Rail before you rely on it."
+                            : ""),
+                        times
+                      )
+        }
+        style={({ pressed }) => [styles.row, isCurrent && styles.rowCurrent, pressed && { opacity: 0.6 }, o.cancelled && { opacity: 0.5 }]}
+      >
+        <View style={{ width: 64 }}>
+          <Text style={[styles.time, o.cancelled && styles.struck, late && styles.struckSoft]}>{o.dep}</Text>
+          {late && <Text style={styles.late}>{o.expectedDep}</Text>}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowMain}>
+            Arrives {to} {o.expectedArr && o.expectedArr !== o.arr ? `${o.expectedArr} (due ${o.arr})` : o.arr ?? "?"}
+          </Text>
+          <Text style={styles.rowSub}>
+            {o.destination ? `To ${o.destination}` : ""}
+            {o.platform ? ` · Platform ${o.platform}` : ""}
+            {!o.cancelled && o.minsAway >= 0 ? ` · in ${o.minsAway >= 60 ? duration(o.minsAway) : mins(o.minsAway)}` : ""}
+          </Text>
+          {times && (times.before || times.after) && (
+            <Text style={styles.pubs}>
+              🍺 {[times.before, times.after].filter(Boolean).map((p) => (p!.stay <= 0 ? "no time!" : duration(p!.stay))).join(" · then ")}
+            </Text>
+          )}
+          {(isCurrent || isOriginal) && (
+            <Text style={styles.tag}>{isCurrent ? "✓ Current plan" : "Original plan"}</Text>
+          )}
+        </View>
+        {timetableDate ? (
+          <View style={[styles.chip, styles.later]}>
+            <Text style={[styles.chipText, styles.laterText]}>Live from {formatHHMM(parseHHMM(o.dep)! - 120)}</Text>
+          </View>
+        ) : (
+          <View style={[styles.chip, o.cancelled ? styles.red : late ? styles.amber : styles.green]}>
+            <Text style={styles.chipText}>{o.cancelled ? "Cancelled" : late ? `+${mins(o.delayMin!)}` : "On time"}</Text>
+          </View>
+        )}
+      </Pressable>
+    );
+  };
 
   return (
     <Modal animationType="slide" transparent visible onRequestClose={onClose}>
@@ -212,62 +301,24 @@ export function TrainPicker(props: {
                 <ActivityIndicator color={C.red} />
                 <Text style={styles.muted}>Checking live trains…</Text>
               </View>
-            ) : options.length === 0 ? (
+            ) : options.length === 0 && later.length === 0 ? (
               <View style={styles.centre}>
                 <Text style={styles.muted}>No other trains to {to} within an hour and a half.</Text>
               </View>
             ) : (
-              options.map((o) => {
-                const isCurrent = o.dep === current;
-                const isOriginal = original?.dep === o.dep;
-                const late = !o.cancelled && (o.delayMin ?? 0) > 0;
-                const disabled = o.cancelled || isCurrent || saving || !o.arr;
-                const times = o.arr && !o.cancelled ? pubTimesWith(plan, legIndex, o) : null;
-                return (
-                  <Pressable
-                    key={o.dep + (o.destination ?? "")}
-                    disabled={disabled}
-                    onPress={() =>
-                      choose(o.dep, o.arr!, `${from} ${o.dep} → ${to} ${o.arr}${o.platform ? ` · Platform ${o.platform}` : ""}`, times)
-                    }
-                    style={({ pressed }) => [styles.row, isCurrent && styles.rowCurrent, pressed && { opacity: 0.6 }, o.cancelled && { opacity: 0.5 }]}
-                  >
-                    <View style={{ width: 64 }}>
-                      <Text style={[styles.time, o.cancelled && styles.struck, late && styles.struckSoft]}>{o.dep}</Text>
-                      {late && <Text style={styles.late}>{o.expectedDep}</Text>}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowMain}>
-                        Arrives {to} {o.expectedArr && o.expectedArr !== o.arr ? `${o.expectedArr} (due ${o.arr})` : o.arr ?? "?"}
-                      </Text>
-                      <Text style={styles.rowSub}>
-                        {o.destination ? `To ${o.destination}` : ""}
-                        {o.platform ? ` · Platform ${o.platform}` : ""}
-                        {!o.cancelled && o.minsAway >= 0 ? ` · in ${o.minsAway >= 60 ? duration(o.minsAway) : mins(o.minsAway)}` : ""}
-                      </Text>
-                      {times && (times.before || times.after) && (
-                        <Text style={styles.pubs}>
-                          🍺 {[times.before, times.after].filter(Boolean).map((p) => (p!.stay <= 0 ? "no time!" : duration(p!.stay))).join(" · then ")}
-                        </Text>
-                      )}
-                      {(isCurrent || isOriginal) && (
-                        <Text style={styles.tag}>{isCurrent ? "✓ Current plan" : "Original plan"}</Text>
-                      )}
-                    </View>
-                    {timetableDate ? (
-                      <View style={[styles.chip, styles.later]}>
-                        <Text style={[styles.chipText, styles.laterText]}>Live from {formatHHMM(parseHHMM(o.dep)! - 120)}</Text>
-                      </View>
-                    ) : (
-                      <View style={[styles.chip, o.cancelled ? styles.red : late ? styles.amber : styles.green]}>
-                        <Text style={styles.chipText}>{o.cancelled ? "Cancelled" : late ? `+${mins(o.delayMin!)}` : "On time"}</Text>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })
+              options.map((o) => row(o, !!timetableDate))
             )}
-            {note && <Text style={styles.note}>{note}</Text>}
+            {!timetableDate && later.length > 0 && (
+              <>
+                <Text style={styles.laterHead}>Later trains · not live yet</Text>
+                <Text style={styles.laterSub}>
+                  Timetable times only. We can't see delays or cancellations for these until 2 hours before, so check they're running
+                  before you choose one.
+                </Text>
+                {later.map((o) => row(o, true))}
+              </>
+            )}
+            {note && !(later.length > 0 && note.startsWith("Live times only cover")) && <Text style={styles.note}>{note}</Text>}
           </ScrollView>
         </View>
       </View>
@@ -285,6 +336,8 @@ const styles = StyleSheet.create({
   sub: { color: C.ink, marginTop: 2, ...tabular },
   close: { fontSize: 20, color: C.muted, padding: 4 },
   help: { color: C.muted, fontSize: 12, marginTop: 8, marginBottom: 10 },
+  laterHead: { color: C.ink, fontWeight: "800", fontSize: 15, marginTop: 14, marginBottom: 2 },
+  laterSub: { color: C.muted, fontSize: 12, marginBottom: 8, lineHeight: 17 },
   undo: { backgroundColor: C.goldSoft, borderRadius: 10, padding: 12, marginBottom: 10 },
   undoText: { color: C.ink, fontWeight: "700", textAlign: "center" },
   centre: { alignItems: "center", padding: 24, gap: 10 },
