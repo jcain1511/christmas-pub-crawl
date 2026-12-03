@@ -125,7 +125,9 @@ function Checkout({ draft, onBack }: { draft: Draft; onBack: () => void }) {
   );
   const trains = legs.filter((l) => l.kind === "train");
   const chosen = trains.filter((l) => draft.trains[l.key]).length;
-  const day = new Date(`${draft.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const day = !draft.date
+    ? "Date not chosen yet"
+    : new Date(`${draft.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   const pay = () => {
     setNotice(null);

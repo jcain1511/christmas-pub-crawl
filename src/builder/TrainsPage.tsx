@@ -54,8 +54,8 @@ export function TrainsPage(props: {
   const [nowMin, setNowMin] = useState<number | null>(null);
   useEffect(() => {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
-    if (draft.date !== today) {
-      setNowMin(draft.date < today ? Infinity : null);
+    if (!draft.date || draft.date !== today) {
+      setNowMin(draft.date && draft.date < today ? Infinity : null);
       return;
     }
     let on = true;
@@ -91,8 +91,8 @@ export function TrainsPage(props: {
 
   // Load the day's trains for every journey (once per pair of stations).
   const londonToday = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
-  const opensOn = trainsOpenOn(draft.date);
-  const tooFar = opensOn > londonToday;
+  const opensOn = draft.date ? trainsOpenOn(draft.date) : "";
+  const tooFar = !draft.date || opensOn > londonToday;
   const pairs = useMemo(
     () => (tooFar ? [] : [...new Set(legs.filter((l) => l.kind === "train").map((l) => `${l.fromCrs}>${l.toCrs}`))]),
     [legs, tooFar]
@@ -134,6 +134,9 @@ export function TrainsPage(props: {
     [loaded, legs, draft, options]
   );
 
+  if (!draft.date) {
+    return <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>Choose the date of your tour (page 1), then the trains show here.</Text>;
+  }
   if (!draft.startCrs || draft.stops.length === 0) {
     return <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>Add your start and some pubs first (page 1), then the trains show here.</Text>;
   }

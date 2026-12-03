@@ -46,7 +46,7 @@ const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function blank(): Draft {
-  return { id: null, name: "", date: londonToday(), region: "south-east", startAtPub: true, startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5, pickups: [], stops: [], trains: {}, isOwner: true };
+  return { id: null, name: "", date: "", region: "south-east", startAtPub: true, startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5, pickups: [], stops: [], trains: {}, isOwner: true };
 }
 
 /**
@@ -112,7 +112,7 @@ export function TourEditor({
     if (!id) return;
     loadDraft(id).then((d) => {
       setDraft(d);
-      if (d.date < londonToday()) setPage("preview");
+      if (d.date && d.date < londonToday()) setPage("preview");
     }, (e) => setLoadError(e instanceof Error ? e.message : "Couldn't open the tour."));
     tourPeople(id).then(setPeople);
     tourOrganisers(id).then(setOrganisers);
@@ -121,7 +121,7 @@ export function TourEditor({
 
   const stations = REGION_STATIONS[draft?.region ?? "south-east"];
   const towns = useMemo(() => townsOf(stations), [stations]);
-  const locked = !!draft?.id && draft.date < londonToday();
+  const locked = !!draft?.id && !!draft.date && draft.date < londonToday();
   // Once the tour's under way (a pub ticked off), what's happened can't change.
   const started = !!draft?.stops.some((s) => s.doneAt);
 
@@ -273,7 +273,7 @@ export function TourEditor({
   }
 
   const start = draft.startCrs ? findStation(draft.startCrs) : undefined;
-  const previewData = page === "preview" ? previewTourData(draft, (crs) => findStation(crs)?.name ?? crs) : null;
+  const previewData = page === "preview" && draft.date ? previewTourData(draft, (crs) => findStation(crs)?.name ?? crs) : null;
   const finish = draft.endCrs ? findStation(draft.endCrs) : undefined;
   const legs = tourLegs(
     start ? { crs: start.crs, stationName: start.name } : null,
@@ -311,7 +311,7 @@ export function TourEditor({
         {page === "preview" && (
           <View style={styles.banner}>
             <Text style={styles.bannerText}>
-              👀 The preview shows the tour exactly as everyone will see it on the day. Add your pubs and keep the trains (page 2) to see it.
+              👀 The preview shows the tour exactly as everyone will see it on the day. Choose the date, add your pubs and keep the trains (page 2) to see it.
             </Text>
           </View>
         )}
@@ -343,10 +343,11 @@ export function TourEditor({
 
         <Section title="Date">
           <Pressable disabled={locked || started} onPress={() => setCalendar(true)} style={[ui.card, styles.rowBetween]}>
-            <Text style={styles.value}>📅 {prettyDate(draft.date)}</Text>
-            {!locked && <Text style={styles.change}>Change</Text>}
+            <Text style={[styles.value, !draft.date && styles.placeEmpty]}>📅 {draft.date ? prettyDate(draft.date) : "Choose a date"}</Text>
+            {!locked && <Text style={styles.change}>{draft.date ? "Change" : "Choose"}</Text>}
           </Pressable>
-          {!locked && trainsOpenOn(draft.date) > londonToday() && (
+          {!draft.date && <Text style={ui.hint}>Today or any day after. The trains are planned for this date.</Text>}
+          {!locked && !!draft.date && trainsOpenOn(draft.date) > londonToday() && (
             <Text style={ui.hint}>
               Plan your pubs now. You can choose the trains from {prettyDate(trainsOpenOn(draft.date))} ({TRAIN_WINDOW_DAYS / 7} weeks
               before).
@@ -628,8 +629,17 @@ export function TourEditor({
           <Button
             label="Save & get your tour code  →"
             onPress={() => web.onCheckout(draft)}
-            disabled={!draft.startCrs || draft.stops.length === 0}
+            disabled={!draft.date || !draft.startCrs || draft.stops.length === 0}
           />
+        )}
+        {web && (!draft.date || draft.stops.length === 0) && (
+          <Text style={[ui.hint, { textAlign: "center" }]}>
+            {!draft.date && draft.stops.length === 0
+              ? "Choose a date and add a pub to carry on."
+              : !draft.date
+                ? "Choose the date of your tour to carry on."
+                : "Add a pub to carry on."}
+          </Text>
         )}
         {!locked && preReverse && (page === "stops" || page === "trains") && (
           <Button label="↩︎  Cancel reversal" kind="ghost" onPress={cancelReversal} />
@@ -928,7 +938,7 @@ function StationSearch(props: {
 
 function CalendarSheet(props: { value: string; min: string; onPick: (d: string) => void; onClose: () => void }) {
   const [month, setMonth] = useState(() => {
-    const d = new Date(`${props.value}T12:00:00`);
+    const d = new Date(`${props.value || props.min}T12:00:00`);
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

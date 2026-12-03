@@ -333,6 +333,7 @@ export async function saveDraft(d: Draft): Promise<Draft> {
   const account = await getAccount();
   if (!account) throw new Error("Please sign in again to save.");
   if (!d.name.trim()) throw new Error("Give the tour a name.");
+  if (!d.date) throw new Error("Choose the date of the tour. You can change it later.");
   if (!d.startCrs) throw new Error("Choose where the tour starts.");
   // Saving rewrites every stop and train, which would lose a hand-made tour's
   // extras (pick-up stations, original trains). Those are changed on the day instead.
