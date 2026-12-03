@@ -64,6 +64,16 @@ const SHORT_NAMES: Record<string, string> = {
   "St Leonards Warrior Square": "St Leonards",
 };
 
+/** The town a station serves, for headings: "Ashford International" → "Ashford", "Canterbury West" → "Canterbury". */
+export function placeName(stationName: string): string {
+  if (SHORT_NAMES[stationName]) return SHORT_NAMES[stationName];
+  const cut = stationName
+    .replace(/\s*\(Kent\)$/i, "")
+    .replace(/\s+(International|Central|East|West|Priory|Warrior Square|Barracks|Junction)$/i, "")
+    .trim();
+  return cut.length > 2 ? cut : stationName;
+}
+
 export function stopLabel(s: RouteStop): string {
   const label = SHORT_NAMES[s.label] ?? s.label;
   return s.nodeIndexes.length > 1 ? `${label} ×${s.nodeIndexes.length}` : label;

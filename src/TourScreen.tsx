@@ -23,7 +23,7 @@ import { allowAlerts, describeScheduled, ensurePermission, registerForPush, send
 import { formatCrawlDate, planFromDb, type TourData } from "./planFromDb";
 import { LoadingScreen } from "./LoadingScreen";
 import { PubPicker } from "./PubPicker";
-import { buildRoute, routeOrigin } from "./route";
+import { buildRoute, routeOrigin, placeName } from "./route";
 import { RouteMap, RouteStrip } from "./RouteBoard";
 import { TrainPicker } from "./TrainPicker";
 import { C, SIGN, WEB_COLUMN } from "./theme";
@@ -924,6 +924,10 @@ function StopCard(props: {
   const arrivalMoved = timing.arrive != null && plannedTiming.arrive != null && timing.arrive !== plannedTiming.arrive;
   const leaveMoved = timing.leave != null && plannedTiming.leave != null && timing.leave !== plannedTiming.leave;
   const toChoose = !node.mapQuery;
+  // The town this stop is in (from its station), shown as the card's heading.
+  const stationCrs =
+    inbound?.kind === "train" ? inbound.train.toCrs : outbound?.kind === "train" ? outbound.train.fromCrs : null;
+  const place = stationCrs ? placeName(names[stationCrs] ?? stationCrs) : null;
 
   const fromStation = inbound?.kind === "train" ? inbound : undefined;
   const toStation = outbound?.kind === "train" ? outbound : undefined;
@@ -939,7 +943,8 @@ function StopCard(props: {
       <View style={styles.cardTop}>
         <View style={styles.cardTopName}>
           {isNext && <Text style={styles.nextKicker}>⭐ UP NEXT</Text>}
-          <Text style={[styles.pubName, toChoose && styles.toChoose]}>🍺 {node.name}</Text>
+          {place && <Text style={styles.placeName}>{place}</Text>}
+          <Text style={[styles.pubName, place && styles.pubNameUnder, toChoose && styles.toChoose]}>🍺 {node.name}</Text>
         </View>
         {lastStop ? (
           <View style={styles.stayPill}>
@@ -1331,6 +1336,8 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", columnGap: 10, rowGap: 8 },
   cardTopName: { flexGrow: 1, flexShrink: 1, flexBasis: 170 },
   pubName: { fontSize: 18, fontWeight: "700", color: C.ink },
+  placeName: { fontSize: 21, fontWeight: "800", color: C.ink, marginBottom: 2 },
+  pubNameUnder: { fontSize: 17, fontWeight: "600" },
   toChoose: { fontStyle: "italic", color: C.muted },
   town: { color: C.muted, marginTop: 1, marginLeft: 26 },
   meta: { color: C.muted, marginTop: 4, ...tabular },

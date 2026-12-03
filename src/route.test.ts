@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Plan } from "../engine/schedule";
 import { decemberTour, STATIONS } from "./decemberTour";
-import { buildRoute, stopLabel } from "./route";
+import { buildRoute, placeName, stopLabel } from "./route";
 
 describe("Calling at", () => {
   const plan = decemberTour(5);
@@ -69,5 +69,15 @@ describe("Route map follows the railway", () => {
     for (const c of plan.connections) {
       if (c.kind === "train") expect(railPath(c.train.fromCrs, c.train.toCrs), `${c.train.fromCrs}→${c.train.toCrs}`).not.toBeNull();
     }
+  });
+});
+
+describe("placeName", () => {
+  it("turns a station into its town", () => {
+    expect(placeName("Ashford International")).toBe("Ashford");
+    expect(placeName("St Leonards Warrior Square")).toBe("St Leonards");
+    expect(placeName("Canterbury West")).toBe("Canterbury");
+    expect(placeName("Tunbridge Wells")).toBe("Tunbridge Wells");
+    expect(placeName("West Malling")).toBe("West Malling");
   });
 });
