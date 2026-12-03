@@ -383,9 +383,12 @@ export function TourEditor({
             <View style={[ui.card, styles.place]}>
               <Text style={styles.placeLabel}>{draft.startAtPub ? "🍺 Start" : "🚉 Start"}</Text>
               {draft.startAtPub ? (
-                <Text style={[styles.placeName, !draft.stops[0] && styles.placeEmpty]} numberOfLines={2}>
-                  {draft.stops[0] ? draft.stops[0].pubName : "Your first pub"}
-                </Text>
+                <Pressable disabled={locked || started || !!draft.stops[0]} onPress={() => setPicking("stop")}>
+                  <Text style={[styles.placeName, !draft.stops[0] && styles.placeEmpty]} numberOfLines={2}>
+                    {draft.stops[0] ? draft.stops[0].pubName : "Your first pub"}
+                  </Text>
+                  {!locked && !draft.stops[0] && <Text style={styles.change}>Choose</Text>}
+                </Pressable>
               ) : (
                 <Pressable disabled={locked || started} onPress={() => setPicking("start")}>
                   <Text style={[styles.placeName, !start && styles.placeEmpty]} numberOfLines={2}>
@@ -637,8 +640,15 @@ export function TourEditor({
       {picking && (
         <StationSearch
           title={
-            picking === "start" ? "Where does the tour start?" : picking === "finish" ? "Where does the tour finish?" : "Which station is the pub near?"
+            picking === "start"
+              ? "Where does the tour start?"
+              : picking === "finish"
+                ? "Where does the tour finish?"
+                : draft.stops.length === 0
+                  ? "Which town is your first pub in?"
+                  : "Which town is the next pub in?"
           }
+          byTown={picking === "stop"}
           stations={stations}
           near={
             picking === "stop" || picking === "finish"
@@ -824,6 +834,8 @@ function StationSearch(props: {
   stations: RegionStation[];
   /** Sort nearest to this station first (the previous stop). */
   near?: RegionStation;
+  /** Looking for a pub: ask for the town, and show nothing until they start typing (unless there's a nearby list). */
+  byTown?: boolean;
   onPick: (s: RegionStation) => void;
   onClose: () => void;
 }) {
@@ -848,20 +860,26 @@ function StationSearch(props: {
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Search stations"
+          placeholder={props.byTown ? "Type a town, e.g. Canterbury" : "Search stations"}
+          autoFocus={props.byTown}
           placeholderTextColor={C.muted}
           autoCorrect={false}
           style={[ui.input, { marginVertical: 12 }]}
         />
         {props.near && !q.trim() && <Text style={[ui.hint, { marginBottom: 8 }]}>Nearest to {props.near.name} first</Text>}
+        {props.byTown && (
+          <Text style={[ui.hint, { marginBottom: 8 }]}>
+            We'll show the pubs around the station there, on a map and as a list.
+          </Text>
+        )}
         <ScrollView keyboardShouldPersistTaps="handled">
-          {shown.map((s) => (
+          {(!props.byTown || props.near || q.trim().length >= 2) && shown.map((s) => (
             <Pressable key={s.crs} onPress={() => props.onPick(s)} style={({ pressed }) => [styles.stationRow, pressed && { opacity: 0.6 }]}>
               <Text style={styles.value}>🚉 {s.name}</Text>
               <Text style={ui.muted}>{s.km != null ? (s.km < 0.5 ? "same station" : `${s.km.toFixed(s.km < 10 ? 1 : 0)} km`) : s.crs}</Text>
             </Pressable>
           ))}
-          {shown.length === 0 && <Text style={[ui.hint, { textAlign: "center", padding: 16 }]}>No stations match.</Text>}
+          {shown.length === 0 && <Text style={[ui.hint, { textAlign: "center", padding: 16 }]}>No towns or stations match.</Text>}
           <Text style={styles.credit}>Station data: Trainline EU / uk-railway-stations (ODbL)</Text>
         </ScrollView>
       </View>
