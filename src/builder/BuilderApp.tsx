@@ -201,13 +201,14 @@ function Landing(props: {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.landing} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={styles.landing} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <StatusBar style="light" />
       {props.onExit && (
         <Pressable onPress={props.onExit} style={styles.exit} hitSlop={12}>
           <Text style={styles.exitText}>‹ Back</Text>
         </Pressable>
       )}
+      <ScrollView contentContainerStyle={styles.innerScroll} keyboardShouldPersistTaps="handled">
       <View style={styles.inner}>
         <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️</Text>
         <Text style={styles.logo}>🎅🍺🚆</Text>
@@ -245,6 +246,7 @@ function Landing(props: {
               setError(null);
             }}
             placeholder="Enter your tour code"
+            maxFontSizeMultiplier={1.4}
             placeholderTextColor="#B9AEA3"
             autoCapitalize="characters"
             autoCorrect={false}
@@ -275,6 +277,7 @@ function Landing(props: {
         </View>}
         <LegalLinks light />
       </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -739,7 +742,8 @@ const styles = StyleSheet.create({
   landing: { flex: 1, backgroundColor: C.red },
   exit: { position: "absolute", top: Platform.OS === "ios" ? 58 : 30, left: 18, zIndex: 2 },
   exitText: { color: "#F6D7D7", fontSize: 16, fontWeight: "600" },
-  inner: { flex: 1, justifyContent: "center", padding: 24 },
+  innerScroll: { flexGrow: 1 },
+  inner: { flexGrow: 1, justifyContent: "center", padding: 24 },
   logo: { fontSize: 44, textAlign: "center" },
   snow: { color: "#F6D7D7", textAlign: "center", marginBottom: 12, opacity: 0.8 },
   big: { color: "#fff", fontSize: 32, fontWeight: "800", textAlign: "center", marginTop: 6 },
@@ -755,7 +759,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 20,
     fontWeight: "700",
-    letterSpacing: 2,
+    letterSpacing: 1,
     textAlign: "center",
     color: C.ink,
   },

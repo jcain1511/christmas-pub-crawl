@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  ScrollView,
   View,
 } from "react-native";
 import { joinWithCode, savedName, type Joined } from "./api";
@@ -45,7 +46,8 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
   };
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <View style={styles.inner}>
         <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️</Text>
         <Text style={styles.logo}>🎅🍺🚆</Text>
@@ -61,6 +63,7 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
               setError(null);
             }}
             placeholder="e.g. Jodie"
+            maxFontSizeMultiplier={1.4}
             placeholderTextColor="#B9AEA3"
             autoCapitalize="words"
             autoComplete="given-name"
@@ -78,6 +81,7 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
               setError(null);
             }}
             placeholder="e.g. 3ED963"
+            maxFontSizeMultiplier={1.4}
             placeholderTextColor="#B9AEA3"
             autoCapitalize="characters"
             autoCorrect={false}
@@ -98,13 +102,14 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
           <Text style={styles.hint}>Get the code from whoever's running the tour.</Text>
         </View>
       </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.red },
-  inner: { flex: 1, justifyContent: "center", padding: 24 },
+  inner: { flexGrow: 1, justifyContent: "center", padding: 24 },
   snow: { color: "#F6D7D7", textAlign: "center", marginBottom: 16, opacity: 0.8 },
   logo: { fontSize: 44, textAlign: "center" },
   title: { color: "#fff", fontSize: 32, fontWeight: "800", textAlign: "center", marginTop: 8 },
@@ -120,7 +125,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 22,
     fontWeight: "700",
-    letterSpacing: 3,
+    letterSpacing: 2,
     color: C.ink,
     textAlign: "center",
   },
