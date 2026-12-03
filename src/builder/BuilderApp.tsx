@@ -22,6 +22,7 @@ import {
   BUILDER_OPEN,
   type Account,
   type TourSummary,
+  setTestPaused,
 } from "./builderApi";
 import { TourEditor } from "./TourEditor";
 import { Button, Header, ui } from "./ui";
@@ -536,9 +537,35 @@ function MyTours(props: {
     load();
   }, [load]);
 
-  const todays = (tours ?? []).filter((t) => t.crawl_date === today());
-  const upcoming = (tours ?? []).filter((t) => t.crawl_date > today()).reverse();
-  const past = (tours ?? []).filter((t) => t.crawl_date < today());
+  // Paused test tours live in their own tucked-away list.
+  const paused = (tours ?? []).filter((t) => t.is_test && t.test_paused);
+  const listed = (tours ?? []).filter((t) => !(t.is_test && t.test_paused));
+  const todays = listed.filter((t) => t.crawl_date === today());
+  const upcoming = listed.filter((t) => t.crawl_date > today()).reverse();
+  const past = listed.filter((t) => t.crawl_date < today());
+  const [showPaused, setShowPaused] = useState(false);
+
+  const switchTest = (t: TourSummary, off: boolean) =>
+    Alert.alert(
+      off ? "Switch this test tour off?" : "Switch this test tour back on?",
+      off
+        ? "It stops moving to today each night, so no alerts. You'll find it under Paused tests to switch back on."
+        : "It moves to today, with ticks and train changes reset, and carries on daily.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: off ? "Switch off" : "Switch on",
+          onPress: async () => {
+            try {
+              await setTestPaused(t.id, off);
+              load();
+            } catch (e) {
+              Alert.alert("Not changed", e instanceof Error ? e.message : "Try again.");
+            }
+          },
+        },
+      ]
+    );
 
   // Tours you organise open in the builder; ones you've joined open the tour itself.
   // (Only tours you've joined as a member open the tour itself.)
@@ -666,6 +693,11 @@ function MyTours(props: {
               <View style={{ flex: 1 }} />
               <Text style={styles.todayOpen}>Open the tour ›</Text>
             </View>
+            {t.is_test && t.role === "admin" && (
+              <Pressable onPress={() => switchTest(t, true)} hitSlop={8} style={{ marginTop: 10, alignSelf: "flex-start" }}>
+                <Text style={styles.leaveLink}>🧪 Test tour · Switch off</Text>
+              </Pressable>
+            )}
           </Pressable>
         ))}
 
@@ -713,6 +745,28 @@ function MyTours(props: {
             )}
           </Pressable>
         ))}
+
+        {paused.length > 0 && (
+          <Pressable onPress={() => setShowPaused((v) => !v)} hitSlop={8} style={{ marginTop: 8 }}>
+            <Text style={ui.sectionTitle}>
+              🧪 Paused tests ({paused.length}) {showPaused ? "▾" : "›"}
+            </Text>
+          </Pressable>
+        )}
+        {showPaused &&
+          paused.map((t) => (
+            <View key={t.id} style={[ui.card, styles.pastCard]}>
+              <Text style={styles.tourName}>{t.name}</Text>
+              <Text style={ui.muted}>
+                {t.stops} {t.stops === 1 ? "pub" : "pubs"} · switched off
+              </Text>
+              {t.role === "admin" && (
+                <Pressable onPress={() => switchTest(t, false)} hitSlop={8} style={{ alignSelf: "flex-start", marginTop: 8 }}>
+                  <Text style={styles.shareLink}>Switch back on ›</Text>
+                </Pressable>
+              )}
+            </View>
+          ))}
 
         {tours && tours.length === 0 ? (
           <Text style={[ui.hint, { textAlign: "center", marginTop: 20 }]}>{canBuild ? "No tours yet. Build your first one above! 🍺" : "No tours yet. Join one with a code above. 🍺"}</Text>
