@@ -1,13 +1,16 @@
-# Publishes an instant update to everyone's app whenever a fix is pushed to main.
+# Chugalong branch: publishes an instant update to the Chugalong preview app
+# (TestFlight) whenever a change is pushed to the chugalong branch.
+# It never touches the live Christmas Pub Crawl app: different channel
+# (chugalong-preview) and a different runtime version (chugalong-1).
 # Needs one secret in the GitHub repo: EXPO_TOKEN (an access token from expo.dev).
 #
 # Only for changes to the app's own code (screens, wording, logic). Anything
-# that adds a native add-on, a sound or an icon needs a new store build instead.
-name: Instant update
+# that adds a native add-on, a sound, a font or an icon needs a new build instead.
+name: Instant update (Chugalong preview)
 
 on:
   push:
-    branches: [main]
+    branches: [chugalong]
     paths-ignore:
       - "supabase/**"
       - "**/*.md"
@@ -38,9 +41,8 @@ jobs:
 
       - name: Publish the update
         env:
+          APP_VARIANT: preview
           COMMIT_MESSAGE: ${{ github.event.head_commit.message || 'Manual update' }}
-        # Live builds and builder test builds (TestFlight, Play test) get the same update.
         run: |
           MSG="$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)"
-          eas update --channel production --message "$MSG" --non-interactive
-          eas update --channel builder --message "$MSG" --non-interactive
+          eas update --channel chugalong-preview --message "$MSG" --non-interactive
