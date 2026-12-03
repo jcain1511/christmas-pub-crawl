@@ -1,6 +1,7 @@
 import { GET_THE_APP, inviteMessage } from "../shareText";
+import { Sheet } from "../Sheet";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, Linking } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, Linking } from "react-native";
 import { Alert } from "../dialog";
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -45,7 +46,20 @@ const prettyDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function blank(): Draft {
-  return { id: null, name: "", date: londonToday(), region: "south-east", startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5, pickups: [], stops: [], trains: {}, isOwner: true };
+  return { id: null, name: "", date: londonToday(), region: "south-east", startAtPub: true, startCrs: null, endCrs: null, startTime: "11:00", finishBy: "23:00", buffer: 5, pickups: [], stops: [], trains: {}, isOwner: true };
+}
+
+/**
+ * Starting at the first pub: the tour "starts" at that pub's station, and
+ * there's no walk in from the station (everyone just meets at the pub).
+ * Pubs that are no longer first get their walk from the station back.
+ */
+function withStart(d: Draft): Draft {
+  if (!d.startAtPub) return d;
+  const stops = d.stops.map((s, i) =>
+    i === 0 ? (s.walkFrom === 0 ? s : { ...s, walkFrom: 0 }) : s.walkFrom === 0 && s.walkTo > 0 ? { ...s, walkFrom: s.walkTo } : s
+  );
+  return { ...d, stops, startCrs: stops[0]?.crs ?? null };
 }
 
 export function TourEditor({
@@ -111,7 +125,7 @@ export function TourEditor({
   const started = !!draft?.stops.some((s) => s.doneAt);
 
   const update = (patch: Partial<Draft>) => {
-    setDraft((d) => (d ? { ...d, ...patch } : d));
+    setDraft((d) => (d ? withStart({ ...d, ...patch }) : d));
     setDirty(true);
   };
   const updateStop = (key: string, patch: Partial<DraftStop>) =>
@@ -366,18 +380,46 @@ export function TourEditor({
 
         <Section title="Start and finish">
           <View style={styles.places}>
-            <Pressable disabled={locked || started} onPress={() => setPicking("start")} style={[ui.card, styles.place]}>
-              <Text style={styles.placeLabel}>🚉 Start</Text>
-              <Text style={[styles.placeName, !start && styles.placeEmpty]} numberOfLines={2}>
-                {start ? start.name : "Choose a station"}
-              </Text>
-              {!locked && <Text style={styles.change}>{start ? "Change" : "Choose"}</Text>}
-            </Pressable>
+            <View style={[ui.card, styles.place]}>
+              <Text style={styles.placeLabel}>{draft.startAtPub ? "🍺 Start" : "🚉 Start"}</Text>
+              {draft.startAtPub ? (
+                <Text style={[styles.placeName, !draft.stops[0] && styles.placeEmpty]} numberOfLines={2}>
+                  {draft.stops[0] ? draft.stops[0].pubName : "Your first pub"}
+                </Text>
+              ) : (
+                <Pressable disabled={locked || started} onPress={() => setPicking("start")}>
+                  <Text style={[styles.placeName, !start && styles.placeEmpty]} numberOfLines={2}>
+                    {start ? start.name : "Choose a station"}
+                  </Text>
+                  {!locked && <Text style={styles.change}>{start ? "Change" : "Choose"}</Text>}
+                </Pressable>
+              )}
+              <Pressable
+                disabled={locked || started}
+                onPress={() =>
+                  draft.startAtPub
+                    ? update({
+                        startAtPub: false,
+                        stops: draft.stops.map((s, i) => (i === 0 ? { ...s, walkFrom: s.walkTo } : s)),
+                      })
+                    : update({ startAtPub: true })
+                }
+                style={styles.tickRow}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: !draft.startAtPub }}
+                hitSlop={6}
+              >
+                <View style={[styles.box, !draft.startAtPub && styles.boxOn]}>
+                  {!draft.startAtPub && <Text style={styles.boxTick}>✓</Text>}
+                </View>
+                <Text style={styles.tickText}>Start at a station</Text>
+              </Pressable>
+            </View>
             <View style={[ui.card, styles.place]}>
               <Text style={styles.placeLabel}>🏁 Finish</Text>
               <Pressable disabled={locked || !finish} onPress={() => setPicking("finish")}>
                 <Text style={[styles.placeName, !finish && styles.placeEmpty]} numberOfLines={2}>
-                  {finish ? finish.name : "Back at the start"}
+                  {finish ? finish.name : draft.startAtPub && draft.stops[0] ? `Back to ${draft.stops[0].stationName}` : "Back at the start"}
                 </Text>
               </Pressable>
               <Pressable
@@ -394,7 +436,7 @@ export function TourEditor({
             </View>
           </View>
           <Stepper
-            label="Start from"
+            label={draft.startAtPub ? "Meet at the first pub" : "Start from"}
             value={draft.startTime}
             disabled={locked || started}
             onMinus={() => update({ startTime: toHHMM((toMin(draft.startTime) + 1440 - 15) % 1440) })}
@@ -447,14 +489,14 @@ export function TourEditor({
                 {/* One walk each way: there and back are to the same station. */}
                 <Stepper
                   label="🚶 Walk each way"
-                  value={mins(s.walkFrom)}
+                  value={mins(s.walkTo)}
                   disabled={locked || !!s.doneAt}
                   onMinus={() => {
-                    const m = Math.max(1, s.walkFrom - 1);
+                    const m = Math.max(1, s.walkTo - 1);
                     updateStop(s.key, { walkFrom: m, walkTo: m });
                   }}
                   onPlus={() => {
-                    const m = Math.min(60, s.walkFrom + 1);
+                    const m = Math.min(60, s.walkTo + 1);
                     updateStop(s.key, { walkFrom: m, walkTo: m });
                   }}
                 />
@@ -795,7 +837,7 @@ function StationSearch(props: {
     return list;
   }, [q, props.stations, props.near]);
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" visible onRequestClose={props.onClose}>
+    <Sheet onClose={props.onClose}>
       <View style={[ui.screen, { padding: 18 }]}>
         <View style={styles.rowBetween}>
           <Text style={styles.sheetTitle}>{props.title}</Text>
@@ -823,7 +865,7 @@ function StationSearch(props: {
           <Text style={styles.credit}>Station data: Trainline EU / uk-railway-stations (ODbL)</Text>
         </ScrollView>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -846,7 +888,7 @@ function CalendarSheet(props: { value: string; min: string; onPick: (d: string) 
   const shift = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" visible onRequestClose={props.onClose}>
+    <Sheet onClose={props.onClose}>
       <View style={[ui.screen, { padding: 18 }]}>
         <View style={styles.rowBetween}>
           <Text style={styles.sheetTitle}>When's the tour?</Text>
@@ -884,7 +926,7 @@ function CalendarSheet(props: { value: string; min: string; onPick: (d: string) 
           })}
         </View>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 

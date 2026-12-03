@@ -201,7 +201,7 @@ function Checkout({ draft, onBack }: { draft: Draft; onBack: () => void }) {
 
 const styles = StyleSheet.create({
   home: { flex: 1, backgroundColor: C.bg },
-  homeBody: { flexGrow: 1, padding: 20, paddingTop: 28, gap: 20 },
+  homeBody: { flexGrow: 1, padding: 20, paddingTop: 28, gap: 20, width: "100%", maxWidth: 560, alignSelf: "center" },
   est: { color: C.yellow, fontSize: 12, fontWeight: "800", letterSpacing: 3, textAlign: "center" },
   brand: { fontFamily: SIGN, color: C.cream, fontSize: 50, textAlign: "center", lineHeight: 58 },
   brandSub: { color: C.headerSoft, fontSize: 16, textAlign: "center", marginTop: -4 },

@@ -159,6 +159,8 @@ export interface Draft {
   date: string; // YYYY-MM-DD
   region: RegionId;
   startCrs: string | null;
+  /** Meet at the first pub (no train or walk to it): startCrs is then that pub's station. */
+  startAtPub?: boolean;
   /** Finish somewhere other than the start (null: back where you started). */
   endCrs: string | null;
   startTime: string; // HH:MM
@@ -283,6 +285,7 @@ export async function loadDraft(id: string): Promise<Draft> {
     region: (c.region as RegionId) ?? "south-east",
     builderMade: !!c.region,
     startCrs: origin?.station_crs ?? null,
+    startAtPub: (origin?.label ?? "").startsWith("Meet at "),
     endCrs: c.finish_crs?.trim() || null,
     startTime: (origin?.available_from ?? "11:00").slice(0, 5),
     finishBy: (c.finish_by ?? "23:00").slice(0, 5),

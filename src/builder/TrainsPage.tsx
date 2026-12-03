@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Sheet } from "../Sheet";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { duration, mins } from "../../engine/schedule";
 import { C } from "../theme";
 import { timetableStatus, trainsBetween, trainStops, type Draft, type DraftStop, type Pickup } from "./builderApi";
@@ -202,11 +203,13 @@ export function TrainsPage(props: {
 
       {plan && (
         <View style={styles.timeline}>
-          <Step time={draft.startTime} dot="start" title={`Start at ${legs[0]?.fromName ?? ""}`}>
-            {plan.legs[0]?.train && !plan.legs[0].leg.fromPub && (
-              <Text style={styles.pubSub}>🚉 On the platform by {hhmm(plan.legs[0].train.dep - draft.buffer)}</Text>
-            )}
-          </Step>
+          {!(draft.startAtPub && firstAtStart) && (
+            <Step time={draft.startTime} dot="start" title={`Start at ${legs[0]?.fromName ?? ""}`}>
+              {plan.legs[0]?.train && !plan.legs[0].leg.fromPub && (
+                <Text style={styles.pubSub}>🚉 On the platform by {hhmm(plan.legs[0].train.dep - draft.buffer)}</Text>
+              )}
+            </Step>
+          )}
           {/* A first pub at the starting station: no train to it, just the walk. */}
           {firstAtStart && (
             <>
@@ -222,7 +225,11 @@ export function TrainsPage(props: {
                       : "🍺 Till the end"}
                   </Text>
                 )}
-                <Text style={styles.walkNote}>🚶 {mins(firstAtStart.walkFrom)} walk from {legs[0]?.fromName ?? ""} station</Text>
+                {draft.startAtPub ? (
+                  <Text style={styles.walkNote}>🍺 Everyone meets here at {draft.startTime}</Text>
+                ) : (
+                  <Text style={styles.walkNote}>🚶 {mins(firstAtStart.walkFrom)} walk from {legs[0]?.fromName ?? ""} station</Text>
+                )}
               </Step>
             </>
           )}
@@ -511,7 +518,7 @@ function SwapSheet(props: {
   const around = planned.train?.dep ?? planned.readyAt;
   const shown = options.filter((t) => t.dep >= around - 120 && t.dep <= around + 180);
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" visible onRequestClose={props.onClose}>
+    <Sheet onClose={props.onClose}>
       <View style={[ui.screen, { padding: 18 }]}>
         <View style={styles.rowBetween}>
           <Text style={styles.sheetTitle}>
@@ -579,7 +586,7 @@ function SwapSheet(props: {
           <View style={{ height: 30 }} />
         </ScrollView>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 

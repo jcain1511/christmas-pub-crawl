@@ -1,6 +1,6 @@
 /**
  * The website: just the tour builder (build free, pay for the code).
- * On a wide screen it sits in a phone-width column.
+ * The page fills the screen; each screen keeps its content to a readable width.
  */
 import { useFonts } from "expo-font";
 import { StyleSheet, View } from "react-native";
@@ -21,6 +21,6 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#E7DFCC", alignItems: "center" },
-  column: { flex: 1, width: "100%", maxWidth: 560, backgroundColor: C.bg, overflow: "hidden" },
+  page: { flex: 1, backgroundColor: C.bg },
+  column: { flex: 1, width: "100%", backgroundColor: C.bg },
 });

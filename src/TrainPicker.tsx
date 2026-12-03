@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { webSheetWidth } from "./Sheet";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Alert } from "./dialog";
 import { computeSchedule, duration, formatHHMM, mins, parseHHMM, toTimeline, type Connection, type Plan } from "../engine/schedule";
@@ -164,7 +165,7 @@ export function TrainPicker(props: {
   return (
     <Modal animationType="slide" transparent visible onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, webSheetWidth]}>
           <View style={styles.head}>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>🔁 Change train</Text>

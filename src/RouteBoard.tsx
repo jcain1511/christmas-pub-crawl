@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Sheet } from "./Sheet";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, Polyline } from "./Map";
 import { formatHHMM, type BoardingPoint, type Schedule } from "../engine/schedule";
 import { stopLabel, type RouteStop, type StopState } from "./route";
@@ -127,7 +128,7 @@ export function RouteMap(props: {
     : undefined;
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" visible onRequestClose={onClose}>
+    <Sheet onClose={onClose}>
       <View style={styles.sheet}>
         <View style={styles.sheetHead}>
           <View style={{ flex: 1 }}>
@@ -256,7 +257,7 @@ export function RouteMap(props: {
           })}
         </ScrollView>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 

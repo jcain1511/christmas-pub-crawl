@@ -112,3 +112,14 @@ describe("trainsInUse", () => {
     expect(trainsInUse(d, [], name)).toEqual(trains);
   });
 });
+
+describe("starting at the first pub", () => {
+  it("meets at the pub: no train or walk to it, and the start is named after it", () => {
+    const s = [stop("a", "AFK", "The County Hotel", { walkFrom: 0 }), stop("b", "RYE", "The Ship")];
+    const d = { ...draft(s, { "AFK>RYE": { dep: "12:00", arr: "12:22" }, "home:RYE>AFK": { dep: "22:00", arr: "22:22" } }), startAtPub: true };
+    const { nodes, connections } = tourRows(d, s, "Ashford International");
+    expect(nodes[0]).toMatchObject({ type: "origin", label: "Meet at The County Hotel", station_crs: "AFK" });
+    expect(connections[0]).toMatchObject({ kind: "walk", walk_minutes: 0 });
+    expect(connections[1]).toMatchObject({ kind: "train", from_crs: "AFK", to_crs: "RYE" });
+  });
+});

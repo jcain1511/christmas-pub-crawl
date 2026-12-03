@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
-import { C, SIGN } from "../theme";
+import { C, SIGN, WEB_COLUMN } from "../theme";
 
 /** Small building blocks shared by the tour builder's screens. */
 
@@ -85,7 +85,7 @@ export const ui = StyleSheet.create({
   backText: { color: "#fff", fontSize: 34, fontWeight: "300", marginTop: -4 },
   title: { color: C.cream, fontFamily: SIGN, fontSize: 26 },
   sub: { color: C.headerSoft, marginTop: 2 },
-  body: { padding: 18, paddingBottom: 60, gap: 14 },
+  body: { padding: 18, paddingBottom: 60, gap: 14, ...WEB_COLUMN },
   card: { backgroundColor: C.card, borderRadius: 14, padding: 14 },
   section: { gap: 8 },
   sectionTitle: { fontSize: 13, fontWeight: "800", color: C.muted, textTransform: "uppercase", letterSpacing: 0.6 },

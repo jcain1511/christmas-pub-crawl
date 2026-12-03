@@ -14,7 +14,13 @@ export function tourRows(d: Draft, stops: DraftStop[], startName: string, endNam
   const legs = tourLegs({ crs: d.startCrs!, stationName: startName }, stops, finish);
   const home = legs.find((l) => l.home);
   const nodes: Record<string, unknown>[] = [
-    { position: 0, type: "origin", label: startName, station_crs: d.startCrs, available_from: d.startTime },
+    {
+      position: 0,
+      type: "origin",
+      label: d.startAtPub && stops[0] ? `Meet at ${stops[0].pubName}` : startName,
+      station_crs: d.startCrs,
+      available_from: d.startTime,
+    },
     ...stops.map((s, i) => ({
       position: i + 1,
       type: "pub",

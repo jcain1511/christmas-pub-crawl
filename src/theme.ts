@@ -26,6 +26,10 @@ export const C = {
   bad: "#B3362C", // cancellations and errors
 };
 
+/** On the website: keep reading content to a comfortable width in the middle of a big screen. */
+export const WEB_COLUMN =
+  Platform.OS === "web" ? ({ width: "100%", maxWidth: 680, alignSelf: "center" } as const) : ({} as const);
+
 /** Pub-sign lettering (DM Serif Display, SIL Open Font Licence, bundled in the app). */
 export const SIGN = "DMSerifDisplay";
 

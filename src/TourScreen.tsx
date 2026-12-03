@@ -26,7 +26,7 @@ import { PubPicker } from "./PubPicker";
 import { buildRoute, routeOrigin } from "./route";
 import { RouteMap, RouteStrip } from "./RouteBoard";
 import { TrainPicker } from "./TrainPicker";
-import { C, SIGN } from "./theme";
+import { C, SIGN, WEB_COLUMN } from "./theme";
 
 type TrainConn = Extract<Connection, { kind: "train" }>;
 
@@ -1279,7 +1279,7 @@ const styles = StyleSheet.create({
   previewBar: { backgroundColor: C.goldSoft, paddingVertical: 10, paddingHorizontal: 16 },
   previewText: { color: C.ink, fontWeight: "600", textAlign: "center" },
 
-  body: { padding: 16, paddingBottom: 48 },
+  body: { padding: 16, paddingBottom: 48 , ...WEB_COLUMN },
 
   settings: { backgroundColor: C.greenSoft, borderRadius: 14, padding: 12, marginBottom: 12 },
   shareCard: { backgroundColor: C.red, borderRadius: 16, padding: 16, marginBottom: 14, alignItems: "center" },

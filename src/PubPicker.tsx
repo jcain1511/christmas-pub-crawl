@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Sheet } from "./Sheet";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Alert } from "./dialog";
 import MapView, { Marker } from "./Map";
 import { mins } from "../engine/schedule";
@@ -196,7 +197,7 @@ export function PubPicker(props: {
     : undefined;
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" visible onRequestClose={onClose}>
+    <Sheet onClose={onClose}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.head}>
           <View style={{ flex: 1 }}>
@@ -348,7 +349,7 @@ export function PubPicker(props: {
           </View>
         )}
       </KeyboardAvoidingView>
-    </Modal>
+    </Sheet>
   );
 }
 
