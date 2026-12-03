@@ -4,7 +4,7 @@ import { C, SIGN, WEB_COLUMN } from "../theme";
 
 /** Small building blocks shared by the tour builder's screens. */
 
-export const TOP = Platform.OS === "ios" ? 58 : 32;
+export const TOP = Platform.OS === "ios" ? 58 : Platform.OS === "web" ? 28 : 32;
 
 export function Header(props: { title: string; sub?: string; onBack?: () => void; right?: ReactNode }) {
   return (
@@ -80,7 +80,7 @@ const tabular = { fontVariant: ["tabular-nums" as const] };
 
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: TOP, paddingHorizontal: 18, paddingBottom: 14, backgroundColor: C.red, borderBottomWidth: 4, borderBottomColor: C.yellow },
+  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: TOP, paddingHorizontal: Platform.OS === "web" ? 32 : 18, paddingBottom: Platform.OS === "web" ? 20 : 14, backgroundColor: C.red, borderBottomWidth: 4, borderBottomColor: C.yellow },
   back: { paddingRight: 4 },
   backText: { color: "#fff", fontSize: 34, fontWeight: "300", marginTop: -4 },
   title: { color: C.cream, fontFamily: SIGN, fontSize: 26 },

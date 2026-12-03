@@ -56,7 +56,6 @@ export function WebBuilder() {
   return (
     <ScrollView style={styles.home} contentContainerStyle={styles.homeBody}>
       <Board>
-        <Text style={styles.est}>EST. 2026</Text>
         <Text style={styles.brand}>Chugalong</Text>
         <Text style={styles.brandSub}>Pub crawls by train</Text>
       </Board>
@@ -201,9 +200,8 @@ function Checkout({ draft, onBack }: { draft: Draft; onBack: () => void }) {
 
 const styles = StyleSheet.create({
   home: { flex: 1, backgroundColor: C.bg },
-  homeBody: { flexGrow: 1, padding: 20, paddingTop: 28, gap: 20, width: "100%", maxWidth: 560, alignSelf: "center" },
-  est: { color: C.yellow, fontSize: 12, fontWeight: "800", letterSpacing: 3, textAlign: "center" },
-  brand: { fontFamily: SIGN, color: C.cream, fontSize: 50, textAlign: "center", lineHeight: 58 },
+  homeBody: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 56, paddingBottom: 32, gap: 22, width: "100%", maxWidth: 580, alignSelf: "center" },
+  brand: { fontFamily: SIGN, color: C.cream, fontSize: 50, textAlign: "center", lineHeight: 58, marginTop: 6 },
   brandSub: { color: C.headerSoft, fontSize: 16, textAlign: "center", marginTop: -4 },
   dayCard: { backgroundColor: C.card, borderRadius: 16, padding: 16, gap: 8, borderWidth: 1, borderColor: C.line },
   dayTitle: { fontFamily: SIGN, color: C.red, fontSize: 24 },

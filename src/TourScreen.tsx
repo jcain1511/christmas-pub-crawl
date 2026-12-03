@@ -580,7 +580,6 @@ export function TourScreen({
       </Modal>
 
       <View style={[styles.header, preview && styles.headerPreview]}>
-        <Text style={styles.snow}>EST. 2026</Text>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>🍺 {data.crawl.name}</Text>

@@ -197,7 +197,6 @@ function Landing(props: {
         </Pressable>
       )}
       <View style={styles.inner}>
-        <Text style={styles.snow}>EST. 2026</Text>
         <Text style={styles.logo}>🍺🚆</Text>
         <Text style={styles.big}>Chugalong</Text>
         <Text style={styles.tag}>Pub crawls by train, live on the day</Text>

@@ -65,7 +65,7 @@ export function listOf(names: string[]): string {
 
 const styles = StyleSheet.create({
   casing: { backgroundColor: C.board, borderRadius: 14, padding: 5 },
-  face: { borderWidth: 1.5, borderColor: C.yellow, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 14, gap: 6 },
+  face: { borderWidth: 1.5, borderColor: C.yellow, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 20, gap: 6 },
   dot: { fontFamily: SIGN, color: C.cream, fontSize: 19 },
   dim: { color: C.headerSoft, fontSize: 13 },
   ticker: { overflow: "hidden", height: 24, justifyContent: "center" },

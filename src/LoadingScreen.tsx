@@ -45,7 +45,6 @@ export function LoadingScreen({ message }: { message?: string }) {
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
-      <Text style={styles.snow}>EST. 2026</Text>
       <Text style={styles.title}>🍺 Chugalong</Text>
       <View style={styles.track}>
         <Animated.Text style={[styles.train, { transform: [{ translateX: x }, { translateY: y }] }]}>🚂🚃🍺</Animated.Text>

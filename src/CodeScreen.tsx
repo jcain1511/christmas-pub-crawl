@@ -47,7 +47,6 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={styles.inner}>
-        <Text style={styles.snow}>EST. 2026</Text>
         <Text style={styles.logo}>🍺🚆</Text>
         <Text style={styles.title}>Chugalong</Text>
         <Text style={styles.subtitle}>Pub crawls by train, live on the day</Text>
