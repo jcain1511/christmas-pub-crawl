@@ -101,7 +101,7 @@ export function TrainPicker(props: {
         const base = parseHHMM(current)!;
         setOptions(
           all
-            .filter((o) => Math.abs(o.dep - base) <= 60)
+            .filter((o) => Math.abs(o.dep - base) <= 90)
             .map((o) => ({
               dep: formatHHMM(o.dep),
               arr: formatHHMM(o.arr),
@@ -264,7 +264,7 @@ export function TrainPicker(props: {
               <Text style={styles.close}>✕</Text>
             </Pressable>
           </View>
-          <Text style={styles.help}>Trains that also stop at {to}, within {timetableDate ? "an hour" : "an hour and a half"} either side.</Text>
+          <Text style={styles.help}>Trains that also stop at {to}, within an hour and a half either side.</Text>
 
           {original && (
             <Pressable
