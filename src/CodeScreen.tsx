@@ -62,7 +62,7 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
             placeholder="e.g. Jodie"
             placeholderTextColor="#A3B1BD"
             autoCapitalize="words"
-            autoComplete="given-name"
+            autoComplete={Platform.OS === "web" ? "off" : "given-name"}
             textContentType="givenName"
             maxLength={40}
             returnKeyType="next"

@@ -48,6 +48,13 @@ export async function forgetJoined(): Promise<void> {
 const NAME_KEY = "mtp.name";
 
 /** The name this phone last joined with (so it only needs typing once). */
+/** Remember the name you go by, so the "Your name" box is filled with it next time. */
+export function rememberName(name: string | null | undefined) {
+  const clean = (name ?? "").trim();
+  if (clean) AsyncStorage.setItem(NAME_KEY, clean).catch(() => {});
+}
+
+/** The name you used last time on this phone (or browser), or "" if none. */
 export async function savedName(): Promise<string> {
   return (await AsyncStorage.getItem(NAME_KEY).catch(() => null)) ?? "";
 }

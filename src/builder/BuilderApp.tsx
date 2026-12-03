@@ -213,7 +213,7 @@ function Landing(props: {
               placeholder="Your name"
               placeholderTextColor="#A3B1BD"
               autoCapitalize="words"
-              autoComplete="given-name"
+              autoComplete={Platform.OS === "web" ? "off" : "given-name"}
               textContentType="givenName"
               maxLength={40}
               style={[ui.input, { marginBottom: 8 }]}
@@ -252,10 +252,12 @@ function Landing(props: {
         </View>
 
         {(BUILDER_OPEN || props.account) && <View style={[styles.card, { marginTop: 14 }]}>
-          <Text style={styles.cardTitle}>Organising one?</Text>
-          <Text style={ui.hint}>{BUILDER_OPEN && !props.account ? "Sign in to build a tour, and see all your tours in one place." : "See all your tours in one place."}</Text>
+          <Text style={styles.cardTitle}>Organising a crawl?</Text>
+          <Text style={ui.hint}>
+            {props.account ? "See all your tours in one place." : "Sign up or sign in to create and organise tours, all in one place."}
+          </Text>
           <Button
-            label={props.account ? `My tours (${props.account.email})` : "Sign in"}
+            label={props.account ? `My tours (${props.account.email})` : "Sign up or sign in"}
             onPress={props.onSignIn}
             style={{ marginTop: 10 }}
           />

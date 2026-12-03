@@ -1,3 +1,4 @@
+import { rememberName } from "../api";
 import { supabase } from "../supabase";
 import type { ChosenTrain } from "./legs";
 import type { TrainOption } from "./planner";
@@ -210,12 +211,15 @@ export async function tourPeopleList(id: string): Promise<Person[]> {
 /** Your name on your account (null if not set yet). */
 export async function myName(): Promise<string | null> {
   const { data, error } = await supabase.rpc("my_name");
-  return error ? null : ((data as string | null) ?? null);
+  const name = error ? null : ((data as string | null) ?? null);
+  rememberName(name); // your account's name is the one to offer next time
+  return name;
 }
 
 export async function setMyName(name: string): Promise<void> {
   const { error } = await supabase.rpc("set_my_name", { p_name: name.trim() });
   if (error) throw new Error("Couldn't save your name. Try again.");
+  rememberName(name);
 }
 
 export async function tourOrganisers(id: string): Promise<Organiser[]> {
@@ -454,10 +458,10 @@ export async function trainStops(from: string, to: string, date: string, depMin:
 }
 
 /**
- * Until the 12 Dec tour is done, only testers (Jodie) can build tours, and new accounts can only be
- * made by organisers who've entered an organiser code. Set to true to open the builder to everyone.
+ * Chugalong: sign-up and sign-in are open in the app. (Building a tour is still checked by the
+ * database — builder_open() — and will sit behind the in-app paywall.)
  */
-export const BUILDER_OPEN = false;
+export const BUILDER_OPEN = true;
 
 /** Testers (set in the database) can make daily test copies of a tour. */
 export async function amTester(): Promise<boolean> {
