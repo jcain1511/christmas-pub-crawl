@@ -59,6 +59,12 @@ function describeStay(p: { name: string; stay: number; was: number | null }) {
  * station that also call at the next stop, leaving within an hour either side
  * of the planned train. Choosing one updates everyone's timetable.
  */
+/** Has this train (HH:MM today) already left? */
+function trainGone(dep: string): boolean {
+  const d = new Date();
+  return parseHHMM(dep)! < d.getHours() * 60 + d.getMinutes() - 1;
+}
+
 export function TrainPicker(props: {
   crawlId: string;
   conn: TrainConn;
@@ -119,7 +125,12 @@ export function TrainPicker(props: {
         setNote("Timetable times. Delays, cancellations and platforms show from 2 hours before each train.");
         return;
       }
-      const r = await getTrainOptions({ crawlId, from: t.fromCrs, to: t.toCrs, dep: current });
+      // If the planned train has already gone (e.g. running late in the pub), look ahead from now
+      // instead: everything up to 2½ hours from now, rather than around a train that's left.
+      const d0 = new Date();
+      const now0 = d0.getHours() * 60 + d0.getMinutes();
+      const anchor = trainGone(current) ? now0 + 60 : parseHHMM(current)!;
+      const r = await getTrainOptions({ crawlId, from: t.fromCrs, to: t.toCrs, dep: formatHHMM(anchor) });
       setOptions(r.options);
       setNote(r.note);
       // Later trains from the timetable: past the end of the live board, within the same window.
@@ -127,7 +138,7 @@ export function TrainPicker(props: {
         const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
         const d = new Date();
         const now = d.getHours() * 60 + d.getMinutes();
-        const base = parseHHMM(current)!;
+        const base = anchor;
         const lastLive = Math.max(now + 120, ...r.options.map((o) => parseHHMM(o.dep) ?? 0));
         const all = await trainsBetween(t.fromCrs, t.toCrs, today);
         setLater(
@@ -269,7 +280,11 @@ export function TrainPicker(props: {
               <Text style={styles.close}>✕</Text>
             </Pressable>
           </View>
-          <Text style={styles.help}>Trains that also stop at {to}, within an hour and a half either side.</Text>
+          <Text style={styles.help}>
+            {!timetableDate && trainGone(current)
+              ? `The ${current} has gone, so here are trains that also stop at ${to} in the next 2½ hours.`
+              : `Trains that also stop at ${to}, within an hour and a half either side.`}
+          </Text>
 
           {original && originalCancelled ? (
             <View style={[styles.undo, styles.undoGone]}>
