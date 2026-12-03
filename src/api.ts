@@ -133,7 +133,8 @@ export async function loadTour(crawlId: string): Promise<{ data: TourData; fromC
       supabase
         .from("crawl_nodes")
         .select(
-          "id,position,type,label,station_crs,available_from,weight,fixed_stay_min,min_stay_min,default_stay_min,completed_at,venue:venues(name,address)"
+          // All columns, so newer ones (like skipped) are picked up once they exist without breaking before.
+          "*,venue:venues(name,address)"
         )
         .eq("crawl_id", crawlId)
         .order("position"),
@@ -180,11 +181,11 @@ export async function loadTour(crawlId: string): Promise<{ data: TourData; fromC
   }
 }
 
-/** Admin: tick a pub off (or un-tick it). */
-export async function setDone(nodeId: string, done: boolean): Promise<void> {
+/** Admin: tick a pub off (or un-tick it). `skipped` ticks it off as missed. */
+export async function setDone(nodeId: string, done: boolean, skipped = false): Promise<void> {
   const { error } = await supabase
     .from("crawl_nodes")
-    .update({ completed_at: done ? new Date().toISOString() : null })
+    .update(done && skipped ? { completed_at: new Date().toISOString(), skipped: true } : { completed_at: done ? new Date().toISOString() : null })
     .eq("id", nodeId)
     .select("id");
   if (error) throw error;
