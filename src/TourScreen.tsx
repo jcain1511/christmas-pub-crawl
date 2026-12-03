@@ -988,7 +988,7 @@ function StopCard(props: {
             <Text style={[styles.stayNum, styles.stayNumLong, styles.stayBad]}>Changes needed</Text>
             <Text style={[styles.stayUnit, styles.stayBad]}>⚠️ no time here</Text>
           </View>
-        ) : timing.stayMinutes != null && (
+        ) : timing.stayMinutes != null && !skipped && (
           <View style={styles.stayPill}>
             {timing.stayMinutes >= 60 ? (
               <>
