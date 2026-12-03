@@ -193,6 +193,11 @@ export function TrainPicker(props: {
     ]
     );
 
+  const originalCancelled = !!original && !!options?.some((o) => o.dep === original.dep && o.cancelled);
+  // On the day, once the original has left there's nothing to go back to.
+  const originalGone =
+    !!original && !timetableDate && parseHHMM(original.dep)! < new Date().getHours() * 60 + new Date().getMinutes() - 1;
+
   const row = (o: TrainOption, notLive: boolean) => {
     const isCurrent = o.dep === current;
     const isOriginal = original?.dep === o.dep;
@@ -268,7 +273,11 @@ export function TrainPicker(props: {
           </View>
           <Text style={styles.help}>Trains that also stop at {to}, within an hour and a half either side.</Text>
 
-          {original && (
+          {original && originalCancelled ? (
+            <View style={[styles.undo, styles.undoGone]}>
+              <Text style={[styles.undoText, styles.undoGoneText]}>✕ The original {original.dep} is cancelled</Text>
+            </View>
+          ) : original && !originalGone && (
             <Pressable
               style={styles.undo}
               disabled={saving}
@@ -339,6 +348,8 @@ const styles = StyleSheet.create({
   laterHead: { color: C.ink, fontWeight: "800", fontSize: 15, marginTop: 14, marginBottom: 2 },
   laterSub: { color: C.muted, fontSize: 12, marginBottom: 8, lineHeight: 17 },
   undo: { backgroundColor: C.goldSoft, borderRadius: 10, padding: 12, marginBottom: 10 },
+  undoGone: { backgroundColor: "#F6E3E1" },
+  undoGoneText: { color: C.red },
   undoText: { color: C.ink, fontWeight: "700", textAlign: "center" },
   centre: { alignItems: "center", padding: 24, gap: 10 },
   muted: { color: C.muted, textAlign: "center" },

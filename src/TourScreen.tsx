@@ -446,7 +446,7 @@ export function TourScreen({
           onChanged={refresh}
           {...(() => {
             const dep = schedule.connections[pickingLeg]?.dep;
-            return nowOnTourDay != null && dep != null && dep - nowOnTourDay > CHANGE_OPENS
+            return nowOnTourDay != null && dep != null && dep - nowOnTourDay > CHANGE_OPENS + 90 // nothing in the ±90 min window is on the live board yet
               ? { timetableDate: data.crawl.crawl_date, liveFrom: formatHHMM(dep - CHANGE_OPENS) }
               : {};
           })()}
