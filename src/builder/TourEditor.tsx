@@ -96,6 +96,8 @@ export function TourEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState<null | "start" | "stop" | "finish">(null);
+  // Changing the first pub (when the tour starts there) rather than adding another.
+  const [replaceFirst, setReplaceFirst] = useState(false);
   const [pubFor, setPubFor] = useState<Town | null>(null);
   const [calendar, setCalendar] = useState(false);
 
@@ -385,11 +387,17 @@ export function TourEditor({
             <View style={[ui.card, styles.place]}>
               <Text style={styles.placeLabel}>{draft.startAtPub ? "🍺 Start" : "🚉 Start"}</Text>
               {draft.startAtPub ? (
-                <Pressable disabled={locked || started || !!draft.stops[0]} onPress={() => setPicking("stop")}>
+                <Pressable
+                  disabled={locked || started}
+                  onPress={() => {
+                    setReplaceFirst(!!draft.stops[0]);
+                    setPicking("stop");
+                  }}
+                >
                   <Text style={[styles.placeName, !draft.stops[0] && styles.placeEmpty]} numberOfLines={2}>
                     {draft.stops[0] ? draft.stops[0].pubName : "Your first pub"}
                   </Text>
-                  {!locked && !draft.stops[0] && <Text style={styles.change}>Choose</Text>}
+                  {!locked && !started && <Text style={styles.change}>{draft.stops[0] ? "Change" : "Choose"}</Text>}
                 </Pressable>
               ) : (
                 <Pressable disabled={locked || started} onPress={() => setPicking("start")}>
@@ -645,6 +653,25 @@ export function TourEditor({
           <Button label="↩︎  Cancel reversal" kind="ghost" onPress={cancelReversal} />
         )}
         {!locked && draft.id && draft.isOwner && page === "stops" && <Button label="Delete this tour" kind="danger" onPress={remove} />}
+        {!draft.id && page === "stops" && (draft.stops.length > 0 || !!draft.date || !!draft.name) && (
+          <Button
+            label="Start again"
+            kind="ghost"
+            onPress={() =>
+              Alert.alert("Start again?", "This clears everything on this tour so you can start from scratch.", [
+                { text: "Keep it", style: "cancel" },
+                {
+                  text: "Start again",
+                  style: "destructive",
+                  onPress: () => {
+                    setDraft(blank());
+                    setDirty(false);
+                  },
+                },
+              ])
+            }
+          />
+        )}
       </ScrollView>
       )}
 
@@ -655,7 +682,7 @@ export function TourEditor({
               ? "Where does the tour start?"
               : picking === "finish"
                 ? "Where does the tour finish?"
-                : draft.stops.length === 0
+                : draft.stops.length === 0 || replaceFirst
                   ? "Which town is your first pub in?"
                   : "Which town is the next pub in?"
           }
@@ -666,11 +693,14 @@ export function TourEditor({
           }}
           stations={stations}
           near={
-            picking === "stop" || picking === "finish"
+            (picking === "stop" && !replaceFirst) || picking === "finish"
               ? findStation(draft.stops.length ? draft.stops[draft.stops.length - 1].crs : draft.startCrs ?? "")
               : undefined
           }
-          onClose={() => setPicking(null)}
+          onClose={() => {
+            setPicking(null);
+            setReplaceFirst(false);
+          }}
           onPick={(st) => {
             if (picking === "start") changeStops(draft.stops, st.crs);
             else if (picking === "finish") changeStops(draft.stops, draft.startCrs, st.crs === draft.startCrs ? null : st.crs);
@@ -693,12 +723,13 @@ export function TourEditor({
           outboundConnId={null}
           currentWalkFrom={5}
           currentWalkTo={5}
-          onClose={() => setPubFor(null)}
+          onClose={() => {
+            setPubFor(null);
+            setReplaceFirst(false);
+          }}
           onChanged={() => {}}
-          onPick={(p) =>
-            changeStops([
-                ...draft.stops,
-                {
+          onPick={(p) => {
+            const stop: DraftStop = {
                   key: newKey(),
                   venueId: null,
                   crs: p.nearCrs ?? pubFor.stations[0].crs,
@@ -710,10 +741,11 @@ export function TourEditor({
                   osmId: p.osmId,
                   walkFrom: p.walkFrom,
                   walkTo: p.walkTo,
-                  stay: 60,
-                },
-              ])
-          }
+                  stay: draft.stops[0] && replaceFirst ? draft.stops[0].stay : 60,
+            };
+            changeStops(replaceFirst && draft.stops[0] ? [stop, ...draft.stops.slice(1)] : [...draft.stops, stop]);
+            setReplaceFirst(false);
+          }}
         />
       )}
 
