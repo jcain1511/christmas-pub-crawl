@@ -199,3 +199,37 @@ export function findStation(crs: string): RegionStation | undefined {
   }
   return undefined;
 }
+
+/** A town and its stations (Canterbury → Canterbury East and Canterbury West). */
+export interface Town {
+  name: string;
+  stations: RegionStation[];
+  /** The middle of its stations: where to look for pubs. */
+  lat: number;
+  lng: number;
+}
+
+/** "Canterbury West" → "Canterbury", "Dover Priory" → "Dover", "Appledore (Kent)" → "Appledore". */
+export function townName(stationName: string): string {
+  const cut = stationName
+    .replace(/\s*\(Kent\)$/i, "")
+    .replace(/\s+(International|Central|East|West|Priory|Warrior Square|Barracks|Junction|Kent)$/i, "")
+    .trim();
+  return cut.length > 2 ? cut : stationName;
+}
+
+export function townsOf(stations: RegionStation[]): Town[] {
+  const by = new Map<string, RegionStation[]>();
+  for (const s of stations) {
+    const t = townName(s.name);
+    by.set(t, [...(by.get(t) ?? []), s]);
+  }
+  return [...by.entries()]
+    .map(([name, list]) => ({
+      name,
+      stations: list,
+      lat: list.reduce((a, s) => a + s.lat, 0) / list.length,
+      lng: list.reduce((a, s) => a + s.lng, 0) / list.length,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

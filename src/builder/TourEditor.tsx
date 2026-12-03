@@ -30,7 +30,7 @@ import { TrainsPage, placeOf, stationOf, walkUrl } from "./TrainsPage";
 import { reverseDraft } from "./reverse";
 import { previewTourData } from "./tourRows";
 import { TourScreen } from "../TourScreen";
-import { REGIONS, REGION_STATIONS, findStation, type RegionStation } from "./regionStations";
+import { REGIONS, REGION_STATIONS, findStation, townsOf, type RegionStation, type Town } from "./regionStations";
 import { Button, Header, Section, Stepper, ui } from "./ui";
 
 /**
@@ -96,7 +96,7 @@ export function TourEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState<null | "start" | "stop" | "finish">(null);
-  const [pubFor, setPubFor] = useState<RegionStation | null>(null);
+  const [pubFor, setPubFor] = useState<Town | null>(null);
   const [calendar, setCalendar] = useState(false);
 
   const [people, setPeople] = useState<{ total: number; with_account: number } | null>(null);
@@ -120,6 +120,7 @@ export function TourEditor({
   }, [id]);
 
   const stations = REGION_STATIONS[draft?.region ?? "south-east"];
+  const towns = useMemo(() => townsOf(stations), [stations]);
   const locked = !!draft?.id && draft.date < londonToday();
   // Once the tour's under way (a pub ticked off), what's happened can't change.
   const started = !!draft?.stops.some((s) => s.doneAt);
@@ -648,7 +649,11 @@ export function TourEditor({
                   ? "Which town is your first pub in?"
                   : "Which town is the next pub in?"
           }
-          byTown={picking === "stop"}
+          towns={picking === "stop" ? towns : undefined}
+          onPickTown={(t) => {
+            setPubFor(t);
+            setPicking(null);
+          }}
           stations={stations}
           near={
             picking === "stop" || picking === "finish"
@@ -659,7 +664,7 @@ export function TourEditor({
           onPick={(st) => {
             if (picking === "start") changeStops(draft.stops, st.crs);
             else if (picking === "finish") changeStops(draft.stops, draft.startCrs, st.crs === draft.startCrs ? null : st.crs);
-            else setPubFor(st);
+            else setPubFor({ name: st.name, stations: [st], lat: st.lat, lng: st.lng });
             setPicking(null);
           }}
         />
@@ -670,9 +675,10 @@ export function TourEditor({
           nodeId={null}
           currentName=""
           town={undefined}
-          stationCrs={pubFor.crs}
+          stationCrs={pubFor.stations[0].crs}
           stationName={pubFor.name}
           stationPos={pubFor}
+          townStations={pubFor.stations}
           inboundConnId={null}
           outboundConnId={null}
           currentWalkFrom={5}
@@ -685,8 +691,8 @@ export function TourEditor({
                 {
                   key: newKey(),
                   venueId: null,
-                  crs: pubFor.crs,
-                  stationName: pubFor.name,
+                  crs: p.nearCrs ?? pubFor.stations[0].crs,
+                  stationName: p.nearName ?? pubFor.stations[0].name,
                   pubName: p.name,
                   street: p.street,
                   lat: p.lat,
@@ -821,8 +827,8 @@ function SharePage({
 
 /* ------------------------------------------------------------------ */
 
-/** Straight-line km between two stations. */
-function km(a: RegionStation, b: RegionStation) {
+/** Straight-line km between two places (stations or towns). */
+function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const rad = (d: number) => (d * Math.PI) / 180;
   const h =
     Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
@@ -834,12 +840,14 @@ function StationSearch(props: {
   stations: RegionStation[];
   /** Sort nearest to this station first (the previous stop). */
   near?: RegionStation;
-  /** Looking for a pub: ask for the town, and show nothing until they start typing (unless there's a nearby list). */
-  byTown?: boolean;
+  /** Looking for a pub: search towns (not stations), and show nothing until they type (unless there's a nearby list). */
+  towns?: Town[];
+  onPickTown?: (t: Town) => void;
   onPick: (s: RegionStation) => void;
   onClose: () => void;
 }) {
   const [q, setQ] = useState("");
+  const byTown = !!props.towns;
   const shown = useMemo(() => {
     const f = q.trim().toLowerCase();
     const list = props.stations
@@ -848,6 +856,18 @@ function StationSearch(props: {
     if (props.near) list.sort((a, b) => a.km! - b.km!);
     return list;
   }, [q, props.stations, props.near]);
+  const shownTowns = useMemo(() => {
+    if (!props.towns) return [];
+    const f = q.trim().toLowerCase();
+    const list = props.towns
+      .filter((t) => !f || t.name.toLowerCase().includes(f) || t.stations.some((s) => s.name.toLowerCase().includes(f)))
+      .map((t) => ({ ...t, km: props.near ? km(props.near, t) : null }));
+    if (props.near) list.sort((a, b) => a.km! - b.km!);
+    return list;
+  }, [q, props.towns, props.near]);
+  const showList = !byTown || !!props.near || q.trim().length >= 2;
+  const distance = (d: number | null, fallback: string) =>
+    d != null ? (d < 0.5 ? "same town" : `${d.toFixed(d < 10 ? 1 : 0)} km`) : fallback;
   return (
     <Sheet onClose={props.onClose}>
       <View style={[ui.screen, { padding: 18 }]}>
@@ -860,26 +880,43 @@ function StationSearch(props: {
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder={props.byTown ? "Type a town, e.g. Canterbury" : "Search stations"}
-          autoFocus={props.byTown}
+          placeholder={byTown ? "Type a town, e.g. Canterbury" : "Search stations"}
           placeholderTextColor={C.muted}
           autoCorrect={false}
+          autoFocus={byTown}
           style={[ui.input, { marginVertical: 12 }]}
         />
         {props.near && !q.trim() && <Text style={[ui.hint, { marginBottom: 8 }]}>Nearest to {props.near.name} first</Text>}
-        {props.byTown && (
-          <Text style={[ui.hint, { marginBottom: 8 }]}>
-            We'll show the pubs around the station there, on a map and as a list.
-          </Text>
+        {byTown && !props.near && !q.trim() && (
+          <Text style={[ui.hint, { marginBottom: 8 }]}>Then pick the pub from a map and a list. We'll work out the nearest station.</Text>
         )}
         <ScrollView keyboardShouldPersistTaps="handled">
-          {(!props.byTown || props.near || q.trim().length >= 2) && shown.map((s) => (
-            <Pressable key={s.crs} onPress={() => props.onPick(s)} style={({ pressed }) => [styles.stationRow, pressed && { opacity: 0.6 }]}>
-              <Text style={styles.value}>🚉 {s.name}</Text>
-              <Text style={ui.muted}>{s.km != null ? (s.km < 0.5 ? "same station" : `${s.km.toFixed(s.km < 10 ? 1 : 0)} km`) : s.crs}</Text>
-            </Pressable>
-          ))}
-          {shown.length === 0 && <Text style={[ui.hint, { textAlign: "center", padding: 16 }]}>No towns or stations match.</Text>}
+          {showList &&
+            (byTown
+              ? shownTowns.map((t) => (
+                  <Pressable
+                    key={t.name}
+                    onPress={() => props.onPickTown?.(t)}
+                    style={({ pressed }) => [styles.stationRow, pressed && { opacity: 0.6 }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.value}>📍 {t.name}</Text>
+                      {t.stations.length > 1 && <Text style={ui.muted}>{t.stations.map((s) => s.name).join(" · ")}</Text>}
+                    </View>
+                    <Text style={ui.muted}>{distance(t.km, "")}</Text>
+                  </Pressable>
+                ))
+              : shown.map((s) => (
+                  <Pressable key={s.crs} onPress={() => props.onPick(s)} style={({ pressed }) => [styles.stationRow, pressed && { opacity: 0.6 }]}>
+                    <Text style={styles.value}>🚉 {s.name}</Text>
+                    <Text style={ui.muted}>{s.km != null ? (s.km < 0.5 ? "same station" : `${s.km.toFixed(s.km < 10 ? 1 : 0)} km`) : s.crs}</Text>
+                  </Pressable>
+                )))}
+          {showList && (byTown ? shownTowns.length === 0 : shown.length === 0) && (
+            <Text style={[ui.hint, { textAlign: "center", padding: 16 }]}>
+              {byTown ? "No towns match. For now we only know towns with a railway station." : "No stations match."}
+            </Text>
+          )}
           <Text style={styles.credit}>Station data: Trainline EU / uk-railway-stations (ODbL)</Text>
         </ScrollView>
       </View>

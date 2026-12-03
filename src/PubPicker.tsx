@@ -21,7 +21,12 @@ export interface PubOption extends Pos {
   street: string | null;
   metres: number;
   walk: number; // minutes, estimated
+  /** Town mode: the nearest of the town's stations. */
+  nearCrs?: string;
+  nearName?: string;
 }
+
+type TownStation = { crs: string; name: string; lat: number; lng: number };
 
 const RADIUS = 1200; // metres around the station
 const UA = { "User-Agent": "Chugalong/1.0 (pub crawl app)", Accept: "application/json" };
@@ -63,9 +68,9 @@ async function stationPosition(crs: string, name: string): Promise<Pos> {
 }
 
 /** Pubs and bars within ~1.2 km of the station, nearest first. */
-export async function pubsNear(station: Pos): Promise<PubOption[]> {
-  const dLat = RADIUS / 111_000;
-  const dLng = RADIUS / (111_000 * Math.cos((station.lat * Math.PI) / 180));
+export async function pubsNear(station: Pos, radius = RADIUS): Promise<PubOption[]> {
+  const dLat = radius / 111_000;
+  const dLng = radius / (111_000 * Math.cos((station.lat * Math.PI) / 180));
   const viewbox = [station.lng - dLng, station.lat + dLat, station.lng + dLng, station.lat - dLat].join(",");
   type Hit = { osm_type: string; osm_id: number; lat: string; lon: string; name: string; address?: Record<string, string> };
   const hits: Hit[] = [];
@@ -86,14 +91,44 @@ export async function pubsNear(station: Pos): Promise<PubOption[]> {
     })
     .filter((o) => {
       const key = o.name.toLowerCase().replace(/^the /, "").replace(/ arms$| inn$/, "");
-      if (o.metres > RADIUS + 100 || seen.has(key)) return false;
+      if (o.metres > radius + 100 || seen.has(key)) return false;
       seen.add(key);
       return true;
     })
     .sort((a, b) => a.metres - b.metres);
 }
 
-export type Picked = { name: string; street: string | null; lat: number | null; lng: number | null; osmId: string | null; walk: number; metres: number | null };
+export type Picked = {
+  name: string;
+  street: string | null;
+  lat: number | null;
+  lng: number | null;
+  osmId: string | null;
+  walk: number;
+  metres: number | null;
+  /** Town mode: the station it's nearest. */
+  nearCrs?: string;
+  nearName?: string;
+};
+
+/** Town mode: each pub measured to whichever of the town's stations is closest. */
+function withNearest(pubs: PubOption[], stations: TownStation[]): PubOption[] {
+  return pubs
+    .map((p) => {
+      let best = stations[0];
+      let bestM = Infinity;
+      for (const st of stations) {
+        const m = metresBetween(st, p);
+        if (m < bestM) {
+          bestM = m;
+          best = st;
+        }
+      }
+      const metres = Math.round(bestM);
+      return { ...p, metres, walk: walkMinutes(metres), nearCrs: best.crs, nearName: best.name };
+    })
+    .sort((a, b) => a.metres - b.metres);
+}
 
 export function PubPicker(props: {
   nodeId: string | null;
@@ -111,9 +146,14 @@ export function PubPicker(props: {
   onPick?: (p: Picked & { walkFrom: number; walkTo: number }) => void;
   /** Tour builder: the station's position, if already known. */
   stationPos?: Pos;
+  /** Tour builder, picking by town: all the town's stations. Pubs come from across the town. */
+  townStations?: TownStation[];
 }) {
-  const { nodeId, currentName, town, stationCrs, stationName, inboundConnId, outboundConnId, currentWalkFrom, currentWalkTo, onClose, onChanged, onPick, stationPos } =
+  const { nodeId, currentName, town, stationCrs, stationName, inboundConnId, outboundConnId, currentWalkFrom, currentWalkTo, onClose, onChanged, onPick, stationPos, townStations } =
     props;
+  const byTown = !!townStations?.length;
+  // A typed-in pub in a town with more than one station: which one is it near?
+  const [typedNear, setTypedNear] = useState<TownStation | null>(townStations?.[0] ?? null);
   const map = useRef<MapView>(null);
   const markers = useRef<Record<string, { showCallout: () => void; hideCallout: () => void } | null>>({});
   const [station, setStation] = useState<Pos | null>(stationPos ?? STATION_POS[stationCrs] ?? null);
@@ -131,12 +171,18 @@ export function PubPicker(props: {
     try {
       const st = stationPos ?? (await stationPosition(stationCrs, stationName));
       setStation(st);
-      setPubs(await pubsNear(st));
+      if (townStations?.length) {
+        // Look across the whole town: far enough to reach past its furthest station.
+        const spread = Math.max(...townStations.map((t) => metresBetween(st, t)));
+        setPubs(withNearest(await pubsNear(st, Math.min(2500, RADIUS + spread)), townStations));
+      } else {
+        setPubs(await pubsNear(st));
+      }
     } catch (e) {
       console.warn("Pub search failed", e);
       setError("The map search isn't answering right now.");
     }
-  }, [stationCrs, stationName, stationPos]);
+  }, [stationCrs, stationName, stationPos, townStations]);
   useEffect(() => {
     load();
   }, [load]);
@@ -164,7 +210,8 @@ export function PubPicker(props: {
   const save = async () => {
     if (!picked) return;
     if (onPick) {
-      onPick({ ...picked, walkFrom, walkTo });
+      const near = picked.nearCrs ? {} : byTown && typedNear ? { nearCrs: typedNear.crs, nearName: typedNear.name } : {};
+      onPick({ ...picked, ...near, walkFrom, walkTo });
       onClose();
       return;
     }
@@ -192,6 +239,9 @@ export function PubPicker(props: {
     }
   };
 
+  /** The station the picked pub uses: its nearest in town mode. */
+  const pickedStation = picked?.nearName ?? (byTown ? (typedNear ?? townStations![0]).name : stationName);
+
   const region = station
     ? { latitude: station.lat, longitude: station.lng, latitudeDelta: 0.022, longitudeDelta: 0.022 }
     : undefined;
@@ -203,7 +253,7 @@ export function PubPicker(props: {
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>📍 Choose the pub</Text>
             <Text style={styles.sub}>
-              {town ? `${town} · ` : ""}around {stationName} station
+              {byTown ? `Pubs in ${stationName}` : `${town ? `${town} · ` : ""}around ${stationName} station`}
             </Text>
           </View>
           <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
@@ -213,11 +263,13 @@ export function PubPicker(props: {
 
         {region ? (
           <MapView ref={map} style={styles.map} initialRegion={region} showsPointsOfInterests={false}>
-            <Marker coordinate={{ latitude: region.latitude, longitude: region.longitude }} title={`${stationName} station`}>
-              <View style={styles.stationPin}>
-                <Text style={{ fontSize: 16 }}>🚉</Text>
-              </View>
-            </Marker>
+            {(byTown ? townStations! : [{ crs: stationCrs, name: stationName, lat: region.latitude, lng: region.longitude }]).map((st) => (
+              <Marker key={`st-${st.crs}`} coordinate={{ latitude: st.lat, longitude: st.lng }} title={`${st.name} station`}>
+                <View style={styles.stationPin}>
+                  <Text style={{ fontSize: 16 }}>🚉</Text>
+                </View>
+              </Marker>
+            ))}
             {shown.map((p) =>
               isCurrent(p.name) ? (
                 // The pub chosen now: a pint on green.
@@ -228,7 +280,7 @@ export function PubPicker(props: {
                   }}
                   coordinate={{ latitude: p.lat, longitude: p.lng }}
                   title={`${p.name} · current choice`}
-                  description={`~${mins(p.walk)} walk from the station`}
+                  description={`~${mins(p.walk)} walk from ${p.nearName ? `${p.nearName} station` : "the station"}`}
                   onPress={() => pick(p)}
                   zIndex={10}
                 >
@@ -244,7 +296,7 @@ export function PubPicker(props: {
                   }}
                   coordinate={{ latitude: p.lat, longitude: p.lng }}
                   title={p.name}
-                  description={`~${mins(p.walk)} walk from the station`}
+                  description={`~${mins(p.walk)} walk from ${p.nearName ? `${p.nearName} station` : "the station"}`}
                   pinColor={picked?.osmId === p.osmId ? C.gold : C.red}
                   onPress={() => pick(p)}
                   zIndex={picked?.osmId === p.osmId ? 5 : 1}
@@ -262,15 +314,33 @@ export function PubPicker(props: {
           <ScrollView style={styles.panel} contentContainerStyle={{ paddingBottom: 24 }}>
             <Text style={styles.pickedName}>🍺 {picked.name}</Text>
             <Text style={styles.muted}>
-              {[picked.street, picked.metres != null ? `${picked.metres} m from the station` : null].filter(Boolean).join(" · ") ||
+              {[picked.street, picked.metres != null ? `${picked.metres} m from ${pickedStation} station` : null].filter(Boolean).join(" · ") ||
                 "Added by you"}
             </Text>
             <Text style={styles.help}>
               {picked.osmId ? "Walks are estimated from the map. Adjust if you know better." : "Set the walk times."} Everyone's
               timetable uses these.
             </Text>
-            <Stepper label={`From ${stationName} station`} value={walkFrom} onChange={setWalkFrom} disabled={!onPick && !inboundConnId} />
-            <Stepper label={`Back to ${stationName} station`} value={walkTo} onChange={setWalkTo} disabled={!onPick && !outboundConnId} />
+            {byTown && !picked.osmId && townStations!.length > 1 && (
+              <View style={styles.nearRow}>
+                <Text style={styles.help}>Which station is it nearest?</Text>
+                <View style={styles.nearChips}>
+                  {townStations!.map((st) => (
+                    <Pressable
+                      key={st.crs}
+                      onPress={() => setTypedNear(st)}
+                      style={[styles.nearChip, typedNear?.crs === st.crs && styles.nearChipOn]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: typedNear?.crs === st.crs }}
+                    >
+                      <Text style={[styles.nearChipText, typedNear?.crs === st.crs && styles.nearChipTextOn]}>{st.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+            <Stepper label={`From ${pickedStation} station`} value={walkFrom} onChange={setWalkFrom} disabled={!onPick && !inboundConnId} />
+            <Stepper label={`Back to ${pickedStation} station`} value={walkTo} onChange={setWalkTo} disabled={!onPick && !outboundConnId} />
             <View style={styles.actions}>
               <Pressable
                 style={[styles.btn, styles.btnGhost]}
@@ -320,7 +390,7 @@ export function PubPicker(props: {
               ) : !pubs ? (
                 <View style={styles.centre}>
                   <ActivityIndicator color={C.red} />
-                  <Text style={styles.muted}>Finding pubs near {stationName}…</Text>
+                  <Text style={styles.muted}>Finding pubs {byTown ? "in" : "near"} {stationName}…</Text>
                 </View>
               ) : (
                 shown.map((p) => (
@@ -333,7 +403,7 @@ export function PubPicker(props: {
                       <Text style={styles.rowName}>🍺 {p.name}</Text>
                       <Text style={styles.rowSub}>
                         {p.street ? `${p.street} · ` : ""}
-                        {p.metres} m
+                        {p.nearName ? `${p.metres} m from ${p.nearName}` : `${p.metres} m`}
                       </Text>
                       {isCurrent(p.name) && <Text style={styles.tag}>🍺 Current choice</Text>}
                     </View>
@@ -425,4 +495,10 @@ const styles = StyleSheet.create({
   btnGhostText: { color: C.ink, fontWeight: "700" },
   btnMain: { backgroundColor: C.red },
   btnMainText: { color: "#fff", fontWeight: "800" },
+  nearRow: { gap: 6, marginBottom: 6 },
+  nearChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  nearChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.card },
+  nearChipOn: { backgroundColor: C.red, borderColor: C.red },
+  nearChipText: { color: C.ink, fontWeight: "700" },
+  nearChipTextOn: { color: C.cream },
 });
