@@ -821,7 +821,7 @@ export function TourScreen({
           );
         })}
 
-        <Text style={styles.footer}>🎄 Merry Christmas · drink responsibly · mind the gap 🎅</Text>
+        <Text style={styles.footer}>🎄 Merry Christmas · drink responsibly 🎅</Text>
         <DataCredits />
         {!preview && onBack && (
           <Pressable onPress={onBack} style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}>
