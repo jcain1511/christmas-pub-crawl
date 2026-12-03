@@ -632,7 +632,7 @@ const styles = StyleSheet.create({
   sheetTitle: { fontSize: 20, fontWeight: "800", color: C.red, flex: 1 },
   close: { fontSize: 20, color: C.muted, padding: 4 },
   option: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 2, borderColor: "transparent" },
-  optionOn: { borderColor: C.green },
+  optionOn: { borderColor: C.red },
   pubTime: { color: C.green, fontWeight: "800", ...tabular },
   pubTimeNext: { color: C.muted, fontWeight: "700", fontSize: 12, ...tabular },
   doneTag: { color: C.muted, fontWeight: "700", fontSize: 13 },
@@ -643,6 +643,6 @@ const styles = StyleSheet.create({
   pickupName: { flex: 1, color: C.muted, fontWeight: "600" },
   pickupTime: { color: C.ink, fontWeight: "800", ...tabular },
   box: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
-  boxOn: { backgroundColor: C.green, borderColor: C.green },
+  boxOn: { backgroundColor: C.red, borderColor: C.red },
   boxTick: { color: "#fff", fontWeight: "900", fontSize: 11, lineHeight: 13 },
 });

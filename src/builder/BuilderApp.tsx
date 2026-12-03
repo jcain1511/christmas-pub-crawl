@@ -1,19 +1,7 @@
 import { inviteMessage } from "../shareText";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert } from "../dialog";
 import { StatusBar } from "expo-status-bar";
 import { AgreeLine, LegalLinks } from "../Legal";
 import { forgetJoined, joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
@@ -790,7 +778,7 @@ const styles = StyleSheet.create({
   checkOk: { color: C.green, fontWeight: "700" },
   optIn: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 4 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
-  boxOn: { backgroundColor: C.green, borderColor: C.green },
+  boxOn: { backgroundColor: C.red, borderColor: C.red },
   boxTick: { color: "#fff", fontWeight: "900" },
   optInText: { color: C.ink, flex: 1 },
 });

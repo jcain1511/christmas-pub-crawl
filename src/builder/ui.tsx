@@ -112,7 +112,7 @@ export const ui = StyleSheet.create({
   stepRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.card, borderRadius: 12, padding: 12 },
   stepLabel: { color: C.ink, fontWeight: "600", flex: 1 },
   stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
-  stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.green, alignItems: "center", justifyContent: "center" },
+  stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.red, alignItems: "center", justifyContent: "center" },
   stepBtnText: { color: "#fff", fontSize: 20, fontWeight: "800", marginTop: -2 },
   stepValue: { minWidth: 64, textAlign: "center", fontWeight: "800", color: C.ink, ...tabular },
   tabular,

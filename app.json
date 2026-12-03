@@ -27,7 +27,13 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Chugalong \u2014 plan a pub crawl by train",
+      "shortName": "Chugalong",
+      "themeColor": "#111111",
+      "backgroundColor": "#111111",
+      "output": "single",
+      "bundler": "metro"
     },
     "scheme": "chugalong",
     "plugins": [

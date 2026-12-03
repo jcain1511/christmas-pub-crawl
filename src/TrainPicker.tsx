@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert } from "./dialog";
 import { computeSchedule, duration, formatHHMM, mins, parseHHMM, toTimeline, type Connection, type Plan } from "../engine/schedule";
 import { changeTrain, getTrainOptions, type TrainOption } from "./api";
 import { trainsBetween } from "./builder/builderApi";

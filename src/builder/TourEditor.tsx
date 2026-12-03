@@ -1,21 +1,9 @@
 import { GET_THE_APP, inviteMessage } from "../shareText";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  Linking,
-} from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, Linking } from "react-native";
+import { Alert } from "../dialog";
 import { StatusBar } from "expo-status-bar";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { duration, mins } from "../../engine/schedule";
 import { PubPicker } from "../PubPicker";
 import { C } from "../theme";
@@ -65,14 +53,31 @@ export function TourEditor({
   onBack,
   onOpenTour,
   initialPage = "stops",
+  web,
 }: {
   id: string | null;
+  /**
+   * The website builder: no account yet, so the tour is kept in the browser
+   * and "Save" moves on to the email + payment step instead.
+   */
+  web?: { storageKey: string; onCheckout: (d: Draft) => void };
   onBack: () => void;
   /** Open the tour-day view (the live tour screen) for this tour. */
   onOpenTour: (id: string) => void;
   initialPage?: "stops" | "trains" | "share" | "preview";
 }) {
-  const [draft, setDraft] = useState<Draft | null>(id ? null : blank());
+  const [draft, setDraft] = useState<Draft | null>(id || web ? null : blank());
+  // Website: pick up where they left off (kept in this browser), then keep it as they go.
+  useEffect(() => {
+    if (!web) return;
+    AsyncStorage.getItem(web.storageKey)
+      .then((j) => setDraft(j ? { ...blank(), ...(JSON.parse(j) as Draft), id: null, isOwner: true } : blank()))
+      .catch(() => setDraft(blank()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (web && draft) AsyncStorage.setItem(web.storageKey, JSON.stringify(draft)).catch(() => {});
+  }, [web, draft]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -86,7 +91,7 @@ export function TourEditor({
   const [page, setPage] = useState<"stops" | "trains" | "share" | "preview">(initialPage);
   const [tester, setTester] = useState(false);
   useEffect(() => {
-    amTester().then(setTester);
+    if (!web) amTester().then(setTester);
   }, []);
 
   useEffect(() => {
@@ -217,7 +222,7 @@ export function TourEditor({
   };
 
   const back = () => {
-    if (!dirty) return onBack();
+    if (!dirty || web) return onBack();
     Alert.alert("Leave without saving?", "Your changes to this tour will be lost.", [
       { text: "Keep editing", style: "cancel" },
       { text: "Leave", style: "destructive", onPress: onBack },
@@ -275,8 +280,8 @@ export function TourEditor({
             : ([
                 ["stops", "1 · Stops"],
                 ["trains", "2 · Trains"],
-                ["share", "3 · People"],
-                ["preview", "4 · Preview"],
+                ...(web ? [] : ([["share", "3 · People"]] as const)),
+                ["preview", web ? "3 · Preview" : "4 · Preview"],
               ] as const)
         ).map(([k, label]) => (
           <Pressable key={k} onPress={() => setPage(k)} style={[styles.tab, page === k && styles.tabOn]}>
@@ -558,8 +563,15 @@ export function TourEditor({
           </>
         )}
 
-        {!locked && (page === "stops" || page === "trains") && (
+        {!locked && !web && (page === "stops" || page === "trains") && (
           <Button label={draft.id ? "Save changes" : "Save tour"} onPress={save} busy={saving} disabled={!dirty && !!draft.id} />
+        )}
+        {web && (page === "stops" || page === "trains" || page === "preview") && (
+          <Button
+            label="Save & get your tour code  →"
+            onPress={() => web.onCheckout(draft)}
+            disabled={!draft.startCrs || draft.stops.length === 0}
+          />
         )}
         {!locked && preReverse && (page === "stops" || page === "trains") && (
           <Button label="↩︎  Cancel reversal" kind="ghost" onPress={cancelReversal} />
@@ -887,7 +899,7 @@ const styles = StyleSheet.create({
   placeName: { color: C.ink, fontWeight: "800", fontSize: 16 },
   placeEmpty: { color: C.muted, fontWeight: "600" },
   box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: C.muted, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
-  boxOn: { backgroundColor: C.green, borderColor: C.green },
+  boxOn: { backgroundColor: C.red, borderColor: C.red },
   boxTick: { color: "#fff", fontWeight: "900", fontSize: 10, lineHeight: 12 },
   tickText: { color: C.muted, fontSize: 13, fontWeight: "600" },
   names: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
@@ -901,12 +913,12 @@ const styles = StyleSheet.create({
   change: { color: C.red, fontWeight: "800" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line },
-  chipOn: { backgroundColor: C.green, borderColor: C.green },
+  chipOn: { backgroundColor: C.red, borderColor: C.red },
   chipText: { color: C.ink, fontWeight: "700" },
   chipTextOn: { color: "#fff" },
   stopName: { fontSize: 17, fontWeight: "800", color: C.ink },
   moveCol: { gap: 6 },
-  move: { color: C.green, fontSize: 18 },
+  move: { color: C.red, fontSize: 18 },
   moveOff: { color: C.line },
   remove: { color: C.bad, fontWeight: "700", marginTop: 8, textAlign: "right" },
   overCard: { borderWidth: 2, borderColor: C.bad },

@@ -1,18 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import MapView, { Marker } from "react-native-maps";
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert } from "./dialog";
+import MapView, { Marker } from "./Map";
 import { mins } from "../engine/schedule";
 import { choosePub } from "./api";
 import { STATION_POS, type Pos } from "./stations";
@@ -393,7 +382,7 @@ const styles = StyleSheet.create({
   map: { height: 280, marginHorizontal: 12, borderRadius: 16, overflow: "hidden" },
   currentPin: { backgroundColor: C.green, borderRadius: 18, width: 36, height: 36, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "#fff" },
   currentPinPicked: { borderColor: C.gold },
-  stationPin: { backgroundColor: "#fff", borderRadius: 14, padding: 3, borderWidth: 2, borderColor: "#1E5DB3" },
+  stationPin: { backgroundColor: "#fff", borderRadius: 14, padding: 3, borderWidth: 2, borderColor: "#111111" },
   panel: { flex: 1, paddingHorizontal: 18, paddingTop: 12 },
   search: {
     backgroundColor: "#fff",
@@ -410,7 +399,7 @@ const styles = StyleSheet.create({
   centre: { alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
   muted: { color: C.muted },
   error: { color: C.bad, textAlign: "center", fontWeight: "600" },
-  retry: { backgroundColor: C.green, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
+  retry: { backgroundColor: C.red, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   retryText: { color: "#fff", fontWeight: "700" },
   row: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 2, borderColor: "transparent" },
   rowCurrent: { borderColor: C.green },
@@ -426,7 +415,7 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 8 },
   stepLabel: { color: C.ink, fontWeight: "600", flex: 1 },
   stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
-  stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.green, alignItems: "center", justifyContent: "center" },
+  stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.red, alignItems: "center", justifyContent: "center" },
   stepBtnText: { color: "#fff", fontSize: 20, fontWeight: "800", marginTop: -2 },
   stepValue: { minWidth: 64, textAlign: "center", fontWeight: "800", color: C.ink, ...tabular },
   actions: { flexDirection: "row", gap: 10, marginTop: 8 },

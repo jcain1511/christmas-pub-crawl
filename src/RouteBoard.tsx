@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
+import MapView, { Marker, Polyline } from "./Map";
 import { formatHHMM, type BoardingPoint, type Schedule } from "../engine/schedule";
 import { stopLabel, type RouteStop, type StopState } from "./route";
 import { RAIL_NAMES, railPath, railPos } from "./rail";
