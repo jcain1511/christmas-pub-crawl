@@ -131,8 +131,14 @@ export async function syncLeaveAlerts(args: {
   }
 
   const alerts: { id: string; when: Date; title: string; body: string; sound: string; channel: string }[] = [];
-  // 10-minute warnings already due (and so shown) or sent straight away, per pub.
-  const tenDue: Record<string, number> = JSON.parse((await AsyncStorage.getItem(TEN_KEY(tourId, crawlDate)).catch(() => null)) ?? "{}");
+  // Per pub: when the 10-minute warning is/was due and the leave time it gave, and when
+  // "Leave now" is/was due. Once an alert has gone off it isn't sent again for a small
+  // change: only if the leave time moves by more than 5 minutes.
+  type Sent = { ten?: number; tenLeave?: number; go?: number };
+  const raw: Record<string, number | Sent> = JSON.parse((await AsyncStorage.getItem(TEN_KEY(tourId, crawlDate)).catch(() => null)) ?? "{}");
+  const sent: Record<string, Sent> = {};
+  for (const [k, v] of Object.entries(raw)) sent[k] = typeof v === "number" ? { ten: v } : v;
+  const BIG = 5; // minutes
   const nowAlerts: typeof alerts = [];
   plan.nodes.forEach((node, i) => {
     if (node.type !== "pub" || done[node.id]) return;
@@ -142,29 +148,13 @@ export async function syncLeaveAlerts(args: {
     const dep = schedule.connections[i].dep;
     const station = stationNames[out.train.fromCrs] ?? out.train.fromCrs;
     const where = node.name.startsWith("Pub to choose") ? `the pub in ${node.town ?? "town"}` : node.name;
+    const rec = (sent[node.id] ??= {});
 
     const target = at(crawlDate, leave - 10).getTime();
     const leaveNow = at(crawlDate, leave);
     const body = `Leave ${where} at ${formatHHMM(leave)} for the ${formatHHMM(dep)} from ${station}.`;
-    // Anchor the warning: once it has a time, small shifts in the leave time (live delays
-    // flickering by a minute or two) don't move it. Only a real change (over 5 minutes,
-    // e.g. a different train) re-times it.
-    const anchored = tenDue[node.id];
-    const keep = anchored != null && Math.abs(anchored - target) <= 5 * 60_000;
-    const due = keep ? anchored! : target;
-    if (due > now) {
-      alerts.push({
-        id: `mtp_${tourId}_${node.id}_10`,
-        when: new Date(due),
-        title: TITLES.tenMinutes,
-        sound: SOUNDS.tenMinutes,
-        channel: TEN_CHANNEL,
-        body,
-      });
-      tenDue[node.id] = due;
-    } else if (!keep && leaveNow.getTime() - now > 2 * 60_000) {
-      // A big change (new train or a long delay) put the warning time in the past before it
-      // went off: send the usual warning now, with the exact leave time in the message.
+    const sendNow = () => {
+      if (leaveNow.getTime() - now <= 2 * 60_000) return;
       nowAlerts.push({
         id: `mtp_${tourId}_${node.id}_10now`,
         when: new Date(now + 2000),
@@ -173,9 +163,39 @@ export async function syncLeaveAlerts(args: {
         channel: TEN_CHANNEL,
         body,
       });
-      tenDue[node.id] = now;
+      rec.ten = now;
+      rec.tenLeave = leave;
+    };
+
+    if (rec.ten != null && rec.ten <= now) {
+      // Already gone off: only again if the leave time has really changed (over 5 minutes).
+      const moved = rec.tenLeave != null ? leave - rec.tenLeave : (target - rec.ten) / 60_000;
+      if (Math.abs(moved) > BIG) sendNow();
+    } else {
+      // Not gone off yet. Anchor it: small shifts (live delays flickering by a minute or two)
+      // don't move it; a real change (over 5 minutes, e.g. a different train) re-times it.
+      const keep = rec.ten != null && Math.abs(rec.ten - target) <= BIG * 60_000;
+      const due = keep ? rec.ten! : target;
+      if (due > now) {
+        alerts.push({
+          id: `mtp_${tourId}_${node.id}_10`,
+          when: new Date(due),
+          title: TITLES.tenMinutes,
+          sound: SOUNDS.tenMinutes,
+          channel: TEN_CHANNEL,
+          body,
+        });
+        rec.ten = due;
+        rec.tenLeave = leave;
+      } else {
+        // A big change put the warning time in the past before it went off: send it now.
+        sendNow();
+      }
     }
-    if (leaveNow.getTime() > now) {
+
+    // "Leave now": once it has gone off, not again unless the leave time moves over 5 minutes.
+    const goFired = rec.go != null && rec.go <= now;
+    if (leaveNow.getTime() > now && (!goFired || Math.abs(leaveNow.getTime() - rec.go!) > BIG * 60_000)) {
       alerts.push({
         id: `mtp_${tourId}_${node.id}_go`,
         when: leaveNow,
@@ -184,6 +204,7 @@ export async function syncLeaveAlerts(args: {
         channel: LEAVE_CHANNEL,
         body: `Leave ${where} now — ${mins(out.walkToStation)} walk to ${station} for the ${formatHHMM(dep)}.`,
       });
+      rec.go = leaveNow.getTime();
     }
   });
 
@@ -195,7 +216,7 @@ export async function syncLeaveAlerts(args: {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.when, channelId: a.channel },
     }).catch(() => {});
   }
-  await AsyncStorage.setItem(TEN_KEY(tourId, crawlDate), JSON.stringify(tenDue)).catch(() => {});
+  await AsyncStorage.setItem(TEN_KEY(tourId, crawlDate), JSON.stringify(sent)).catch(() => {});
 
   lastAlerts = alerts; // remember the wording even if nothing needs re-scheduling
   // Includes the wording, so a renamed pub or a different train re-schedules too.
