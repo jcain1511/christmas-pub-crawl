@@ -42,7 +42,7 @@ export function Button(props: {
       {props.busy ? (
         <ActivityIndicator color={kind === "ghost" ? C.ink : "#fff"} />
       ) : (
-        <Text style={[ui.btnText, kind === "ghost" && { color: C.ink }, kind === "danger" && { color: C.red }]}>{props.label}</Text>
+        <Text style={[ui.btnText, kind === "ghost" && { color: C.ink }, kind === "danger" && { color: C.bad }]}>{props.label}</Text>
       )}
     </Pressable>
   );
@@ -83,15 +83,15 @@ export const ui = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: TOP, paddingHorizontal: 18, paddingBottom: 14, backgroundColor: C.red },
   back: { paddingRight: 4 },
   backText: { color: "#fff", fontSize: 34, fontWeight: "300", marginTop: -4 },
-  title: { color: "#fff", fontSize: 22, fontWeight: "800" },
-  sub: { color: "#F6D7D7", marginTop: 2 },
+  title: { color: C.yellow, fontSize: 22, fontWeight: "800" },
+  sub: { color: C.headerSoft, marginTop: 2 },
   body: { padding: 18, paddingBottom: 60, gap: 14 },
   card: { backgroundColor: C.card, borderRadius: 14, padding: 14 },
   section: { gap: 8 },
   sectionTitle: { fontSize: 13, fontWeight: "800", color: C.muted, textTransform: "uppercase", letterSpacing: 0.6 },
   hint: { color: C.muted, fontSize: 13 },
   muted: { color: C.muted },
-  error: { color: C.red, fontWeight: "600" },
+  error: { color: C.bad, fontWeight: "600" },
   input: {
     backgroundColor: "#fff",
     borderWidth: 1.5,

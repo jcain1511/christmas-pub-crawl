@@ -76,7 +76,7 @@ export async function ensurePermission(): Promise<boolean> {
 /** Notification titles (tests use the same wording with "Test:" in front). */
 const TITLES = {
   tenMinutes: "⏰ 10 minute warning! 🍺",
-  leaveNow: "🚶 LEAVE NOW! 🎅",
+  leaveNow: "🚶 LEAVE NOW! 🚆",
 };
 
 const SIG_KEY = (tourId: string) => `mtp.alerts.${tourId}`;

@@ -20,7 +20,7 @@ export function Celebration(props: {
   const pieces = useMemo(
     () =>
       Array.from({ length: 28 }, (_, i) => ({
-        emoji: ["🍺", "🎄", "⭐", "❄️", "🎅", "✨", "🍻"][i % 7],
+        emoji: ["🍺", "🚆", "⭐", "🍻", "🎉", "✨", "🥂"][i % 7],
         x: Math.random() * (width - 30),
         delay: Math.random() * 900,
         duration: 2200 + Math.random() * 1600,
@@ -47,7 +47,7 @@ export function Celebration(props: {
 
   const title = finished ? "🎉 Tour complete! 🎉" : pubs.length > 1 ? `${pubs.length} pubs complete!` : "Pub complete!";
   const subtitle = finished
-    ? "Every pub done. Merry Christmas, legends! 🎅"
+    ? "Every pub done. What a crawl, legends! 🍻"
     : pubs.length > 1
     ? pubs.join(" · ")
     : pubs[0];
@@ -84,7 +84,7 @@ export function Celebration(props: {
           <Text style={styles.count}>
             {doneCount} of {total} pubs done
           </Text>
-          <Text style={styles.tap}>Tap to carry on 🎄</Text>
+          <Text style={styles.tap}>Tap to carry on 🍺</Text>
         </Animated.View>
       </Pressable>
     </Modal>

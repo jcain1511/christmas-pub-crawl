@@ -25,7 +25,7 @@ import { PubPicker } from "./PubPicker";
 import { buildRoute, routeOrigin } from "./route";
 import { RouteMap, RouteStrip } from "./RouteBoard";
 import { TrainPicker } from "./TrainPicker";
-import { C } from "./theme";
+import { C, MONO } from "./theme";
 
 type TrainConn = Extract<Connection, { kind: "train" }>;
 
@@ -579,11 +579,11 @@ export function TourScreen({
       </Modal>
 
       <View style={[styles.header, preview && styles.headerPreview]}>
-        <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️   ✨   ❄️</Text>
+        <Text style={styles.snow}>● CALLING AT: PUBS ●</Text>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>🎅 {data.crawl.name}</Text>
-            <Text style={styles.subtitle}>{formatCrawlDate(data.crawl.crawl_date)} 🎄🍺</Text>
+            <Text style={styles.title}>🍺 {data.crawl.name}</Text>
+            <Text style={styles.subtitle}>{formatCrawlDate(data.crawl.crawl_date)} 🚆🍺</Text>
           </View>
           <View style={styles.headerButtons}>
             {!preview && data.crawl.share_code ? (
@@ -621,7 +621,7 @@ export function TourScreen({
             🍺 {doneCount}/{pubIds.length} pubs done
           </Text>
           <View style={styles.liveBadge}>
-            <View style={[styles.dot, { backgroundColor: offline ? C.gold : hasLive ? "#7BD88F" : "#E8C7C7" }]} />
+            <View style={[styles.dot, { backgroundColor: offline ? C.gold : hasLive ? "#7BD88F" : "#8A8270" }]} />
             <Text style={styles.liveText}>
               {offline
                 ? updating
@@ -818,7 +818,7 @@ export function TourScreen({
           );
         })}
 
-        <Text style={styles.footer}>🎄 Merry Christmas · drink responsibly · mind the gap 🎅</Text>
+        <Text style={styles.footer}>🍺 Drink responsibly · mind the gap 🚆</Text>
         <DataCredits />
         {!preview && onBack && (
           <Pressable onPress={onBack} style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}>
@@ -863,7 +863,7 @@ function OriginCard(props: {
       <Pressable onPress={onExpand} style={({ pressed }) => [styles.card, styles.originCard, styles.doneCard, pressed && { opacity: 0.7 }]}>
         <View style={styles.cardTop}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.cardKicker}>🎄 START</Text>
+            <Text style={styles.cardKicker}>🚆 START</Text>
             <Text style={styles.originDone}>✅ Left {node.name}</Text>
             {(legTiming?.dep != null || leg) && (
               <Text style={styles.meta}>
@@ -881,7 +881,7 @@ function OriginCard(props: {
     <View style={[styles.card, styles.originCard]}>
       <View style={styles.cardTop}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.cardKicker}>🎄 START</Text>
+          <Text style={styles.cardKicker}>🚆 START</Text>
           <Text style={styles.pubName}>{node.name}</Text>
           {platformBy != null && (
             <Text style={styles.meta}>
@@ -942,7 +942,7 @@ function StopCard(props: {
         {lastStop ? (
           <View style={styles.stayPill}>
             <Text style={[styles.stayNum, styles.stayNumLong]}>Till the end</Text>
-            <Text style={styles.stayUnit}>🎄 no train to catch</Text>
+            <Text style={styles.stayUnit}>🏁 no train to catch</Text>
           </View>
         ) : timing.stayMinutes != null && (
           <View style={styles.stayPill}>
@@ -981,7 +981,7 @@ function StopCard(props: {
             {lastStop ? (
               <View style={{ flex: 1 }}>
                 <Text style={styles.timeLabel}>Leave</Text>
-                <Text style={styles.lastLeave}>Whenever you like 🎅</Text>
+                <Text style={styles.lastLeave}>Whenever you like 🍻</Text>
               </View>
             ) : (
               <TimeBlock label="Expected leave" value={timing.leave} was={leaveMoved ? plannedTiming.leave : null} />
@@ -1167,7 +1167,7 @@ function TrainLeg({
               <View key={b.crs} style={styles.joinRow}>
                 <Text style={styles.joinName}>{b.name}</Text>
                 {b.cancelledHere ? (
-                  <Text style={[styles.joinLive, { color: C.red }]}>Cancelled · </Text>
+                  <Text style={[styles.joinLive, { color: C.bad }]}>Cancelled · </Text>
                 ) : late > 0 ? (
                   <Text style={[styles.joinLive, { color: C.amber }]}>
                     exp {formatHHMM(b.expectedDep!)} (+{mins(late)}) ·{" "}
@@ -1251,11 +1251,11 @@ const styles = StyleSheet.create({
   linkText: { color: C.muted, textDecorationLine: "underline" },
 
   headerPreview: { paddingTop: 14 },
-  header: { backgroundColor: C.red, paddingTop: 52, paddingBottom: 16, paddingHorizontal: 20, borderBottomWidth: 6, borderBottomColor: C.green },
-  snow: { color: "#F6D7D7", fontSize: 12, textAlign: "center", marginBottom: 8, opacity: 0.8 },
+  header: { backgroundColor: C.red, paddingTop: 52, paddingBottom: 16, paddingHorizontal: 20, borderBottomWidth: 6, borderBottomColor: C.yellow },
+  snow: { color: C.yellow, fontFamily: MONO, letterSpacing: 2, fontWeight: "700", fontSize: 12, textAlign: "center", marginBottom: 8, opacity: 0.8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  title: { color: "#fff", fontSize: 23, fontWeight: "800" },
-  subtitle: { color: "#F6D7D7", marginTop: 3 },
+  title: { color: C.yellow, fontSize: 23, fontWeight: "800" },
+  subtitle: { color: C.headerSoft, marginTop: 3 },
   cog: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.redDark, alignItems: "center", justifyContent: "center" },
   cogOpen: { backgroundColor: C.green },
   cogText: { fontSize: 20 },
@@ -1271,7 +1271,7 @@ const styles = StyleSheet.create({
   progress: { color: "#fff", fontWeight: "700" },
   liveBadge: { flexDirection: "row", alignItems: "center", gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  liveText: { color: "#F6D7D7", fontSize: 12 },
+  liveText: { color: C.headerSoft, fontSize: 12 },
 
   testBar: { backgroundColor: "#E8E2F7", paddingVertical: 8, paddingHorizontal: 16 },
   testText: { color: "#3F2E7A", fontWeight: "700", textAlign: "center", fontSize: 13 },
@@ -1282,9 +1282,9 @@ const styles = StyleSheet.create({
 
   settings: { backgroundColor: C.greenSoft, borderRadius: 14, padding: 12, marginBottom: 12 },
   shareCard: { backgroundColor: C.red, borderRadius: 16, padding: 16, marginBottom: 14, alignItems: "center" },
-  shareLabel: { color: "#F6D7D7", fontWeight: "700", fontSize: 13 },
+  shareLabel: { color: C.headerSoft, fontWeight: "700", fontSize: 13 },
   shareCode: { color: "#fff", fontSize: 36, fontWeight: "900", letterSpacing: 4, marginTop: 4, ...tabular },
-  shareNote: { color: "#F6D7D7", fontSize: 12, textAlign: "center", marginTop: 4 },
+  shareNote: { color: C.headerSoft, fontSize: 12, textAlign: "center", marginTop: 4 },
   shareBtn: { backgroundColor: C.gold, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, marginTop: 12 },
   shareBtnText: { color: C.ink, fontWeight: "800" },
   sheetScreen: { flex: 1, backgroundColor: C.bg },
@@ -1297,8 +1297,8 @@ const styles = StyleSheet.create({
   settingsSub: { fontSize: 12, fontWeight: "700", color: C.muted, marginTop: 8, marginBottom: 6, marginLeft: 4 },
 
   warning: { borderRadius: 10, padding: 12, marginBottom: 8 },
-  major: { backgroundColor: "#F9DEDC" },
-  amber: { backgroundColor: "#FBEBD0" },
+  major: { backgroundColor: "#FDE4E4" },
+  amber: { backgroundColor: "#FFF1D8" },
   info: { backgroundColor: C.greenSoft },
   warningText: { color: C.ink, fontWeight: "600" },
   choosePub: { alignSelf: "flex-start", marginTop: 10, borderWidth: 1.5, borderColor: C.red, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
@@ -1312,14 +1312,14 @@ const styles = StyleSheet.create({
   bannerStrip: { marginBottom: 12, flexGrow: 0 },
   banner: { width: 280, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, borderLeftWidth: 5 },
   bannerFull: { width: undefined, minWidth: "100%" },
-  bannerAmber: { backgroundColor: "#FFF3D6", borderLeftColor: C.amber },
-  bannerRed: { backgroundColor: "#FBE3E3", borderLeftColor: C.red },
+  bannerAmber: { backgroundColor: "#FFF1D8", borderLeftColor: C.amber },
+  bannerRed: { backgroundColor: "#FDE4E4", borderLeftColor: C.bad },
   bannerTitle: { fontWeight: "800", color: C.ink, fontSize: 15 },
   bannerDetail: { color: C.ink, marginTop: 2, fontSize: 13, ...tabular },
 
   card: { backgroundColor: C.card, borderRadius: 14, padding: 16, marginTop: 4, borderWidth: 2, borderColor: "transparent" },
   originCard: { backgroundColor: C.greenSoft },
-  nextCard: { borderColor: C.gold, backgroundColor: "#FFFDF6" },
+  nextCard: { borderColor: C.gold, backgroundColor: "#FFFCF3" },
   doneCard: { opacity: 0.55 },
   cardKicker: { fontSize: 11, fontWeight: "800", color: C.green, letterSpacing: 1 },
   nextKicker: { fontSize: 11, fontWeight: "800", color: C.amber, letterSpacing: 1, marginBottom: 2 },
@@ -1361,7 +1361,7 @@ const styles = StyleSheet.create({
   legTime: { fontWeight: "700", ...tabular },
   legSub: { color: C.muted, fontSize: 12, marginTop: 3, ...tabular },
   legLive: { color: C.green, fontSize: 11, marginTop: 3, fontWeight: "700", ...tabular },
-  cancelled: { color: C.red, textDecorationLine: "line-through" },
+  cancelled: { color: C.bad, textDecorationLine: "line-through" },
   legChanged: { color: C.amber, fontSize: 12, marginTop: 3, fontWeight: "700", ...tabular },
   changeBtn: { alignSelf: "flex-start", marginTop: 8, borderWidth: 1.5, borderColor: C.red, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   changeText: { color: C.red, fontWeight: "800", fontSize: 12 },
@@ -1378,10 +1378,10 @@ const styles = StyleSheet.create({
   changeNote: { color: C.muted, fontSize: 11, marginTop: 6, fontStyle: "italic", ...tabular },
   chip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   chipText: { fontSize: 11, fontWeight: "700", color: "#fff" },
-  chipGrey: { backgroundColor: "#9C9387" },
+  chipGrey: { backgroundColor: "#8C9AA6" },
   chipGreen: { backgroundColor: C.green },
   chipAmber: { backgroundColor: C.amber },
-  chipRed: { backgroundColor: C.red },
+  chipRed: { backgroundColor: C.bad },
 
   row: { flexDirection: "row", alignItems: "center", backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 8, gap: 8 },
   label: { flex: 1, color: C.ink },

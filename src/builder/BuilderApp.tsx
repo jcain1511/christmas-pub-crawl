@@ -17,7 +17,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { AgreeLine, LegalLinks } from "../Legal";
 import { forgetJoined, joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
-import { C } from "../theme";
+import { C, MONO } from "../theme";
 import {
   getAccount,
   createAccount,
@@ -209,10 +209,10 @@ function Landing(props: {
         </Pressable>
       )}
       <View style={styles.inner}>
-        <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️</Text>
-        <Text style={styles.logo}>🎅🍺🚆</Text>
-        <Text style={styles.big}>Christmas Pub Crawl</Text>
-        <Text style={styles.tag}>Your pub tour, live on the day</Text>
+        <Text style={styles.snow}>● CALLING AT: PUBS ●</Text>
+        <Text style={styles.logo}>🍺🚆</Text>
+        <Text style={styles.big}>Chugalong</Text>
+        <Text style={styles.tag}>Pub crawls by train, live on the day</Text>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Going on a tour?</Text>
@@ -224,7 +224,7 @@ function Landing(props: {
                 setError(null);
               }}
               placeholder="Your name"
-              placeholderTextColor="#B9AEA3"
+              placeholderTextColor="#A3B1BD"
               autoCapitalize="words"
               autoComplete="given-name"
               textContentType="givenName"
@@ -245,7 +245,7 @@ function Landing(props: {
               setError(null);
             }}
             placeholder="Enter your tour code"
-            placeholderTextColor="#B9AEA3"
+            placeholderTextColor="#A3B1BD"
             autoCapitalize="characters"
             autoCorrect={false}
             returnKeyType="go"
@@ -414,7 +414,7 @@ function SignIn({ onBack, onSignedIn, notice }: { onBack: () => void; onSignedIn
               autoCorrect={false}
               autoComplete="new-password"
               textContentType="newPassword"
-              style={[ui.input, confirm.length > 0 && !matches && { borderColor: C.red }]}
+              style={[ui.input, confirm.length > 0 && !matches && { borderColor: C.bad }]}
             />
             {confirm.length > 0 && !matches && <Text style={ui.error}>The two passwords don't match.</Text>}
             <Pressable onPress={() => setAdult(!adult)} style={styles.optIn} accessibilityRole="checkbox" accessibilityState={{ checked: adult }}>
@@ -643,7 +643,7 @@ function MyTours(props: {
                 setJoinError(null);
               }}
               placeholder="Tour code"
-              placeholderTextColor="#B9AEA3"
+              placeholderTextColor="#A3B1BD"
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="go"
@@ -738,12 +738,12 @@ const styles = StyleSheet.create({
   centre: { alignItems: "center", justifyContent: "center" },
   landing: { flex: 1, backgroundColor: C.red },
   exit: { position: "absolute", top: Platform.OS === "ios" ? 58 : 30, left: 18, zIndex: 2 },
-  exitText: { color: "#F6D7D7", fontSize: 16, fontWeight: "600" },
+  exitText: { color: C.headerSoft, fontSize: 16, fontWeight: "600" },
   inner: { flex: 1, justifyContent: "center", padding: 24 },
   logo: { fontSize: 44, textAlign: "center" },
-  snow: { color: "#F6D7D7", textAlign: "center", marginBottom: 12, opacity: 0.8 },
-  big: { color: "#fff", fontSize: 32, fontWeight: "800", textAlign: "center", marginTop: 6 },
-  tag: { color: "#F6D7D7", textAlign: "center", marginTop: 2, marginBottom: 24 },
+  snow: { color: C.yellow, fontFamily: MONO, letterSpacing: 2, fontWeight: "700", textAlign: "center", marginBottom: 12, opacity: 0.8 },
+  big: { color: C.yellow, fontFamily: MONO, fontSize: 32, fontWeight: "800", letterSpacing: 2, textAlign: "center", marginTop: 6 },
+  tag: { color: C.headerSoft, textAlign: "center", marginTop: 2, marginBottom: 24 },
   card: { backgroundColor: C.bg, borderRadius: 18, padding: 18 },
   cardTitle: { fontSize: 18, fontWeight: "800", color: C.ink, marginBottom: 8 },
   code: {
@@ -765,9 +765,9 @@ const styles = StyleSheet.create({
   tabText: { color: C.ink, fontWeight: "700" },
   tabTextOn: { color: "#fff" },
   notice: { backgroundColor: C.goldSoft, borderRadius: 12, padding: 12 },
-  signOut: { color: "#F6D7D7", fontWeight: "700" },
+  signOut: { color: C.headerSoft, fontWeight: "700" },
   deleteAccount: { alignSelf: "center", marginTop: 36, marginBottom: 12, padding: 6 },
-  deleteAccountText: { color: C.red, fontSize: 14, fontWeight: "600", textDecorationLine: "underline" },
+  deleteAccountText: { color: C.bad, fontSize: 14, fontWeight: "600", textDecorationLine: "underline" },
   tourName: { fontSize: 18, fontWeight: "800", color: C.ink },
   codes: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8 },
   codeChip: { backgroundColor: C.greenSoft, color: C.green, fontWeight: "800", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, overflow: "hidden", ...ui.tabular },

@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { joinWithCode, savedName, type Joined } from "./api";
-import { C } from "./theme";
+import { C, MONO } from "./theme";
 
 /** Opens the tour builder preview instead of joining a tour. */
 const BUILDER_CODE = "JODIE-TEST";
@@ -47,10 +47,10 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={styles.inner}>
-        <Text style={styles.snow}>❄️   ✨   ❄️   ✨   ❄️</Text>
-        <Text style={styles.logo}>🎅🍺🚆</Text>
-        <Text style={styles.title}>Christmas Pub Crawl</Text>
-        <Text style={styles.subtitle}>Your pub tour, live on the day</Text>
+        <Text style={styles.snow}>● CALLING AT: PUBS ●</Text>
+        <Text style={styles.logo}>🍺🚆</Text>
+        <Text style={styles.title}>Chugalong</Text>
+        <Text style={styles.subtitle}>Pub crawls by train, live on the day</Text>
 
         <View style={styles.card}>
           <Text style={styles.label}>Your name</Text>
@@ -61,7 +61,7 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
               setError(null);
             }}
             placeholder="e.g. Jodie"
-            placeholderTextColor="#B9AEA3"
+            placeholderTextColor="#A3B1BD"
             autoCapitalize="words"
             autoComplete="given-name"
             textContentType="givenName"
@@ -78,7 +78,7 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
               setError(null);
             }}
             placeholder="e.g. 3ED963"
-            placeholderTextColor="#B9AEA3"
+            placeholderTextColor="#A3B1BD"
             autoCapitalize="characters"
             autoCorrect={false}
             autoComplete="off"
@@ -93,7 +93,7 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
             disabled={busy || !code.trim() || !name.trim()}
             style={({ pressed }) => [styles.btn, (busy || !code.trim() || !name.trim()) && styles.btnDisabled, pressed && { opacity: 0.8 }]}
           >
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Join the tour 🎄</Text>}
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Join the tour 🍺</Text>}
           </Pressable>
           <Text style={styles.hint}>Get the code from whoever's running the tour.</Text>
         </View>
@@ -105,10 +105,10 @@ export function CodeScreen({ onJoined, onBuilder }: { onJoined: (j: Joined) => v
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.red },
   inner: { flex: 1, justifyContent: "center", padding: 24 },
-  snow: { color: "#F6D7D7", textAlign: "center", marginBottom: 16, opacity: 0.8 },
+  snow: { color: C.yellow, fontFamily: MONO, letterSpacing: 2, fontWeight: "700", textAlign: "center", marginBottom: 16, opacity: 0.8 },
   logo: { fontSize: 44, textAlign: "center" },
-  title: { color: "#fff", fontSize: 32, fontWeight: "800", textAlign: "center", marginTop: 8 },
-  subtitle: { color: "#F6D7D7", textAlign: "center", marginTop: 4, marginBottom: 28 },
+  title: { color: C.yellow, fontFamily: MONO, fontSize: 32, fontWeight: "800", letterSpacing: 2, textAlign: "center", marginTop: 8 },
+  subtitle: { color: C.headerSoft, textAlign: "center", marginTop: 4, marginBottom: 28 },
   card: { backgroundColor: C.bg, borderRadius: 18, padding: 20, borderBottomWidth: 6, borderBottomColor: C.green },
   label: { fontSize: 16, fontWeight: "700", color: C.ink, marginBottom: 10 },
   input: {
@@ -124,9 +124,9 @@ const styles = StyleSheet.create({
     color: C.ink,
     textAlign: "center",
   },
-  inputError: { borderColor: C.red },
+  inputError: { borderColor: C.bad },
   nameInput: { fontSize: 18, letterSpacing: 0, fontWeight: "600" },
-  error: { color: C.red, marginTop: 8, fontWeight: "600" },
+  error: { color: C.bad, marginTop: 8, fontWeight: "600" },
   btn: { backgroundColor: C.green, borderRadius: 12, paddingVertical: 15, alignItems: "center", marginTop: 14 },
   btnDisabled: { opacity: 0.5 },
   btnText: { color: "#fff", fontSize: 17, fontWeight: "800" },

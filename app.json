@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Christmas Pub Crawl",
+    "name": "Chugalong",
     "slug": "mind-the-pub",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,14 +15,13 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#A51C1C",
+        "backgroundColor": "#111111",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.chugalong.app",
-      "runtimeVersion": "1.0.1",
       "blockedPermissions": [
         "com.google.android.gms.permission.AD_ID"
       ]
@@ -35,7 +34,7 @@
       [
         "expo-notifications",
         {
-          "color": "#A51C1C",
+          "color": "#111111",
           "sounds": [
             "./assets/sounds/leave_now.wav",
             "./assets/sounds/ten_minutes.wav"
@@ -49,9 +48,7 @@
       }
     },
     "owner": "jodiesapps",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "chugalong-1",
     "updates": {
       "url": "https://u.expo.dev/9dcd2b04-f5d1-4062-8ee8-d7c0d6a146c1",
       "checkAutomatically": "ON_LOAD",

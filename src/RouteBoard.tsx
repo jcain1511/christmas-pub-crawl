@@ -14,12 +14,12 @@ import { C } from "./theme";
  * Sits at the top of the tour; "Show route map" opens the map and full list.
  */
 
-const BOARD = "#5A0F12"; // board background (darker than the header red)
-const BOARD_LINE = "#8E2A2E";
-const GOLD = "#F2C14E";
-const DIM = "#D9A3A3";
+const BOARD = "#0A0A0A"; // board background
+const BOARD_LINE = "#2A2A2A";
+const GOLD = "#FFC20E";
+const DIM = "#9C9479";
 const LIVE_GREEN = "#7BD88F";
-const APPROACH = "#9C9387"; // grey: the ride out to the first pub
+const APPROACH = "#8C9AA6"; // grey: the ride out to the first pub
 const MONO = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
 
 export function RouteStrip({ stops, onShowMap }: { stops: RouteStop[]; onShowMap: () => void }) {
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   stopTodo: { fontFamily: MONO, color: GOLD },
   segments: { flexDirection: "row", gap: 4 },
   segment: { flex: 1, height: 5, borderRadius: 3 },
-  mapBtn: { alignSelf: "flex-end", borderWidth: 1, borderColor: "#A5464A", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  mapBtn: { alignSelf: "flex-end", borderWidth: 1, borderColor: "#3A3A3A", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   mapBtnText: { fontFamily: MONO, color: GOLD, fontSize: 12, fontWeight: "700" },
 
   sheet: { flex: 1, backgroundColor: C.bg },
@@ -310,8 +310,8 @@ const styles = StyleSheet.create({
   trainNumEmoji: { fontSize: 14, lineHeight: 18 },
   trainNumText: { fontSize: 13, fontWeight: "800", ...{ fontVariant: ["tabular-nums" as const] } },
   joinPin: { backgroundColor: "#fff", borderWidth: 2, borderColor: APPROACH, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 },
-  joinPinText: { fontFamily: MONO, fontSize: 9, fontWeight: "800", color: "#5E564D", letterSpacing: 1 },
-  through: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#fff", borderWidth: 2, borderColor: "#8A7F74" },
+  joinPinText: { fontFamily: MONO, fontSize: 9, fontWeight: "800", color: "#4D5D6B", letterSpacing: 1 },
+  through: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#fff", borderWidth: 2, borderColor: "#7E8D99" },
 
   list: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40 },
   listKicker: { fontFamily: MONO, color: C.red, fontSize: 12, fontWeight: "700", letterSpacing: 2, marginBottom: 4 },

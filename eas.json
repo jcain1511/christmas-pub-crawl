@@ -32,10 +32,19 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "chugalong-preview": {
+      "autoIncrement": true,
+      "channel": "chugalong-preview",
+      "environment": "production",
+      "env": {
+        "APP_VARIANT": "preview"
+      }
     }
   },
   "submit": {
     "production": {},
-    "builder": {}
+    "builder": {},
+    "chugalong-preview": {}
   }
 }

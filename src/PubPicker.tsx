@@ -34,7 +34,7 @@ export interface PubOption extends Pos {
 }
 
 const RADIUS = 1200; // metres around the station
-const UA = { "User-Agent": "ChristmasPubCrawl/1.0 (pub tour app)", Accept: "application/json" };
+const UA = { "User-Agent": "Chugalong/1.0 (pub crawl app)", Accept: "application/json" };
 
 /** Straight-line metres between two points. */
 function metresBetween(a: Pos, b: Pos) {
@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
   },
   centre: { alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
   muted: { color: C.muted },
-  error: { color: C.red, textAlign: "center", fontWeight: "600" },
+  error: { color: C.bad, textAlign: "center", fontWeight: "600" },
   retry: { backgroundColor: C.green, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   retryText: { color: "#fff", fontWeight: "700" },
   row: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 2, borderColor: "transparent" },

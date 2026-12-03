@@ -9,7 +9,7 @@ const open = (url: string) => Linking.openURL(url).catch(() => {});
 
 /** "Terms of Use · Privacy Policy" links. */
 export function LegalLinks({ light = false }: { light?: boolean }) {
-  const colour = { color: light ? "#F6D7D7" : C.muted };
+  const colour = { color: light ? C.headerSoft : C.muted };
   return (
     <View style={styles.row}>
       <Text style={[styles.link, colour]} onPress={() => open(TERMS_URL)} accessibilityRole="link">
