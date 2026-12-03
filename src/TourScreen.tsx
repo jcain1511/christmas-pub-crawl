@@ -1124,7 +1124,8 @@ function TrainLeg({
   const status = t.cancelled
     ? { text: "Cancelled", style: styles.chipRed }
     : !live
-    ? { text: "Planned", style: styles.chipGrey }
+    ? // Not on the live board yet: say when live times start (2 hours before), not a guess like "On time".
+      { text: past ? "Planned" : `Live from ${formatHHMM(t.scheduledDep - 120)}`, style: styles.chipGrey }
     : timing.delayMinutes
     ? { text: `+${mins(timing.delayMinutes)}`, style: styles.chipAmber }
     : { text: "On time", style: styles.chipGreen };
