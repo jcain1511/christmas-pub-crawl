@@ -236,7 +236,7 @@ export function TrainPicker(props: {
             <Text style={styles.tag}>{isCurrent ? "✓ Current plan" : "Original plan"}</Text>
           )}
         </View>
-        {timetableDate ? (
+        {notLive ? (
           <View style={[styles.chip, styles.later]}>
             <Text style={[styles.chipText, styles.laterText]}>Live from {formatHHMM(parseHHMM(o.dep)! - 120)}</Text>
           </View>
