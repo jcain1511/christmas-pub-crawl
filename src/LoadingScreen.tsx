@@ -6,7 +6,7 @@ import { C, SIGN } from "./theme";
 const LINES = [
   "Checking the trains…",
   "Polishing the pint glasses…",
-  "Minding the gap…",
+  "Checking the platforms…",
   "Finding everyone a seat…",
   "Pulling the first pint…",
   "Asking the guard nicely…",

@@ -821,7 +821,7 @@ export function TourScreen({
           );
         })}
 
-        <Text style={styles.footer}>🍺 Drink responsibly · mind the gap 🚆</Text>
+        <Text style={styles.footer}>🍺 Drink responsibly 🚆</Text>
         <DataCredits />
         {!preview && onBack && (
           <Pressable onPress={onBack} style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}>
