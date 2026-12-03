@@ -97,6 +97,7 @@ export function TourScreen({
 
   // Local overrides so taps feel instant; cleared when fresh data arrives.
   const [pendingDone, setPendingDone] = useState<Record<string, boolean>>({});
+  const [pendingSkip, setPendingSkip] = useState<Record<string, boolean>>({});
   const [pendingBuffer, setPendingBuffer] = useState<number | null>(null);
 
   // Test-only live data, on this phone only, until the real feed is connected.
@@ -196,6 +197,7 @@ export function TourScreen({
   const schedule = useMemo(() => (plan ? computeSchedule(plan) : null), [plan]);
   const planned = useMemo(() => (plan ? computeSchedule(withoutLive(plan)) : null), [plan]);
   const doneMap = useMemo(() => ({ ...(built?.done ?? {}), ...pendingDone }), [built, pendingDone]);
+  const skippedMap = useMemo(() => ({ ...(built?.skipped ?? {}), ...pendingSkip }), [built, pendingSkip]);
 
   /* ---- Notifications ---------------------------------------------- */
 
@@ -236,7 +238,8 @@ export function TourScreen({
     (async () => {
       const raw = await AsyncStorage.getItem(SEEN_KEY(crawlId)).catch(() => null);
       const seen = new Set<string>(raw ? JSON.parse(raw) : []);
-      const fresh = completed.filter((n) => !seen.has(n.id));
+      // Skipped pubs are ticked off too, but there's nothing to celebrate.
+      const fresh = completed.filter((n) => !seen.has(n.id) && !built.skipped?.[n.id]);
       // Keep only stops that are still ticked (so an un-tick + re-tick celebrates again).
       await AsyncStorage.setItem(SEEN_KEY(crawlId), JSON.stringify(completed.map((n) => n.id))).catch(() => {});
       // Celebrations are for the group; admins do the ticking themselves.
@@ -364,14 +367,19 @@ export function TourScreen({
     return { open: true };
   };
 
-  const toggleDone = async (nodeId: string) => {
+  const toggleDone = async (nodeId: string, skip = false) => {
     const next = !done[nodeId];
     setPendingDone((p) => ({ ...p, [nodeId]: next }));
+    setPendingSkip((p) => ({ ...p, [nodeId]: next && skip }));
     await markSeen(nodeId, next);
     try {
-      await setDone(nodeId, next);
+      await setDone(nodeId, next, skip);
     } catch {
       setPendingDone((p) => {
+        const { [nodeId]: _, ...rest } = p;
+        return rest;
+      });
+      setPendingSkip((p) => {
         const { [nodeId]: _, ...rest } = p;
         return rest;
       });
@@ -408,6 +416,17 @@ export function TourScreen({
         },
       },
     ]);
+
+  /** No time left in a pub (train changes): the organiser can skip it, marked as missed. */
+  const confirmSkip = (nodeId: string, name: string) =>
+    Alert.alert(
+      `Skip ${name.startsWith("Pub to choose") ? "this pub" : name}?`,
+      "Everyone will see it marked as missed and head for the next stop. This can't be undone.",
+      [
+        { text: "Not yet", style: "cancel" },
+        { text: "Skip it", style: "destructive", onPress: () => toggleDone(nodeId, true) },
+      ]
+    );
 
   const changeBuffer = async (value: number) => {
     const v = Math.max(0, Math.min(20, value));
@@ -542,7 +561,7 @@ export function TourScreen({
               <Btn
                 label="Show"
                 onPress={() => {
-                  const doneNames = plan.nodes.filter((n) => n.type === "pub" && done[n.id]).map((n) => n.name);
+                  const doneNames = plan.nodes.filter((n) => n.type === "pub" && done[n.id] && !skippedMap[n.id]).map((n) => n.name);
                   const sample = doneNames.slice(-1);
                   setSettingsOpen(false);
                   setTimeout(() => setCelebrate(sample.length ? sample : [plan.nodes.find((n) => n.type === "pub")?.name ?? "The pub"]), 500);
@@ -781,6 +800,9 @@ export function TourScreen({
                   nextNode={plan.nodes[i + 1]}
                   names={names}
                   done={!!done[node.id]}
+                  skipped={!!skippedMap[node.id]}
+                  canSkip={isAdmin && (data.crawl.is_test || (nowOnTourDay != null && nowOnTourDay !== Infinity))}
+                  onSkip={() => confirmSkip(node.id, node.name)}
                   isNext={node.id === nextId}
                   canTick={isAdmin}
                   tick={tickFor(i)}
@@ -910,6 +932,11 @@ function StopCard(props: {
   nextNode?: PlanNode;
   names: Record<string, string>;
   done: boolean;
+  /** Ticked off as missed. */
+  skipped?: boolean;
+  /** Organiser on the day: can skip a pub that's left with no time. */
+  canSkip?: boolean;
+  onSkip?: () => void;
   isNext: boolean;
   canTick: boolean;
   tick: { state: "done" | "open" | "closed" | "none"; note?: string };
@@ -924,6 +951,9 @@ function StopCard(props: {
   const arrivalMoved = timing.arrive != null && plannedTiming.arrive != null && timing.arrive !== plannedTiming.arrive;
   const leaveMoved = timing.leave != null && plannedTiming.leave != null && timing.leave !== plannedTiming.leave;
   const toChoose = !node.mapQuery;
+  const skipped = done && !!props.skipped;
+  // A train change has left no time here: it needs changes, or skipping.
+  const noTime = !done && !!outbound && timing.stayMinutes != null && timing.stayMinutes <= 0;
   // The town this stop is in (from its station), shown as the card's heading.
   const stationCrs =
     inbound?.kind === "train" ? inbound.train.toCrs : outbound?.kind === "train" ? outbound.train.fromCrs : null;
@@ -939,12 +969,13 @@ function StopCard(props: {
   const walkOn = outbound?.kind === "walk" && nextNode?.type === "pub" ? outbound : undefined;
 
   return (
-    <View style={[styles.card, isNext && styles.nextCard, done && styles.doneCard]}>
+    <View style={[styles.card, isNext && styles.nextCard, done && styles.doneCard, skipped && styles.skippedCard]}>
       <View style={styles.cardTop}>
         <View style={styles.cardTopName}>
           {isNext && <Text style={styles.nextKicker}>⭐ UP NEXT</Text>}
           {place && <Text style={styles.placeName}>{place}</Text>}
-          <Text style={[styles.pubName, place && styles.pubNameUnder, toChoose && styles.toChoose]}>🍺 {node.name}</Text>
+          <Text style={[styles.pubName, place && styles.pubNameUnder, toChoose && styles.toChoose, skipped && styles.skippedName]}>🍺 {node.name}</Text>
+          {skipped && <Text style={styles.skippedNote}>⏭ Skipped · missed this one</Text>}
         </View>
         {lastStop ? (
           <View style={styles.stayPill}>
@@ -972,20 +1003,24 @@ function StopCard(props: {
           </View>
         )}
         {done && (
-          <Pressable disabled={!onUndo} onPress={onUndo} hitSlop={10} style={[styles.tick, styles.tickOn]} accessibilityLabel="Done">
-            <Text style={[styles.tickMark, { color: "#fff" }]}>✓</Text>
+          <Pressable disabled={!onUndo} onPress={onUndo} hitSlop={10} style={[styles.tick, styles.tickOn, skipped && styles.tickSkipped]} accessibilityLabel={skipped ? "Skipped" : "Done"}>
+            <Text style={[styles.tickMark, { color: "#fff" }]}>{skipped ? "✕" : "✓"}</Text>
           </Pressable>
         )}
       </View>
 
       {node.town && <Text style={styles.town}>{node.town}</Text>}
 
-      {tick.state === "open" && (
+      {noTime && props.canSkip && props.onSkip ? (
+        <Pressable onPress={props.onSkip} style={({ pressed }) => [styles.markDone, styles.skipBtn, pressed && { opacity: 0.8 }]}>
+          <Text style={styles.markDoneText}>⏭  Skip this pub</Text>
+        </Pressable>
+      ) : tick.state === "open" && (
         <Pressable onPress={onMarkDone} style={({ pressed }) => [styles.markDone, pressed && { opacity: 0.8 }]}>
           <Text style={styles.markDoneText}>✅  Pub complete</Text>
         </Pressable>
       )}
-      {tick.state === "closed" && tick.note && <Text style={styles.markDoneNote}>🔒 {tick.note}</Text>}
+      {tick.state === "closed" && tick.note && !(noTime && props.canSkip) && <Text style={styles.markDoneNote}>🔒 {tick.note}</Text>}
       {!done && !lastStop && timing.stayMinutes != null && timing.stayMinutes <= 0 && (
         <Text style={styles.noTimeNote}>
           ⚠️ Changes needed: you'd get here too late for a drink before the next train. Skip this pub, or change the train
@@ -1342,6 +1377,11 @@ const styles = StyleSheet.create({
   originCard: { backgroundColor: C.greenSoft },
   nextCard: { borderColor: C.gold, backgroundColor: "#FFFCF3" },
   doneCard: { opacity: 0.55 },
+  skippedCard: { opacity: 0.75, backgroundColor: "#FBEAE8", borderColor: "#E9B8B2", borderWidth: 1 },
+  skippedName: { color: "#B3362C", textDecorationLine: "line-through" },
+  skippedNote: { color: "#B3362C", fontWeight: "800", fontSize: 13, marginTop: 4 },
+  tickSkipped: { backgroundColor: "#B3362C", borderColor: "#B3362C" },
+  skipBtn: { backgroundColor: "#B3362C" },
   cardKicker: { fontSize: 11, fontWeight: "800", color: C.green, letterSpacing: 1 },
   nextKicker: { fontSize: 11, fontWeight: "800", color: C.amber, letterSpacing: 1, marginBottom: 2 },
   // With large text the time pill drops under the name rather than squeezing it.

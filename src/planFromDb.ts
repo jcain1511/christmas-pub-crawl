@@ -30,6 +30,8 @@ export interface NodeRow {
   min_stay_min: number | null;
   default_stay_min: number | null;
   completed_at: string | null;
+  /** Ticked off as missed (no time there after a train change). */
+  skipped?: boolean | null;
   venue: { name: string; address: string | null } | null;
 }
 
@@ -90,6 +92,8 @@ export interface BuiltTour {
   stationNames: Record<string, string>;
   /** Node ids the admin has ticked off. */
   done: Record<string, boolean>;
+  /** Of those, the ones skipped (missed) rather than finished. */
+  skipped: Record<string, boolean>;
 }
 
 const PLACEHOLDER = /^pub to choose/i;
@@ -183,7 +187,9 @@ export function planFromDb(data: TourData): BuiltTour {
   });
 
   const done: Record<string, boolean> = {};
+  const skipped: Record<string, boolean> = {};
   for (const n of nodes) if (n.completed_at) done[n.id] = true;
+  for (const n of nodes) if (n.completed_at && n.skipped) skipped[n.id] = true;
 
   return {
     plan: {
@@ -194,6 +200,7 @@ export function planFromDb(data: TourData): BuiltTour {
     },
     stationNames,
     done,
+    skipped,
   };
 }
 
