@@ -9,7 +9,7 @@ describe("Calling at", () => {
   it("lists the December tour's stops in order, by station", () => {
     const route = buildRoute(plan, STATIONS, {});
     expect(route.map(stopLabel)).toEqual(
-      ["TON", "TBW", "SLQ", "EBN", "BEX", "HGS", "RYE", "AFK"].map((crs) => STATIONS[crs] ?? crs)
+      ["TON", "TBW", "SLQ", "EBN", "BEX", "HGS", "RYE", "AFK"].map((crs) => (crs === "SLQ" ? "St Leonards" : STATIONS[crs] ?? crs))
     );
   });
 

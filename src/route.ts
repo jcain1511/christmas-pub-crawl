@@ -59,8 +59,14 @@ export function buildRoute(plan: Plan, names: Record<string, string>, done: Reco
 }
 
 /** "CANTERBURY ×2" for a stop with two pubs. */
+/** Station names that are too long for the board, shortened to the town. */
+const SHORT_NAMES: Record<string, string> = {
+  "St Leonards Warrior Square": "St Leonards",
+};
+
 export function stopLabel(s: RouteStop): string {
-  return s.nodeIndexes.length > 1 ? `${s.label} ×${s.nodeIndexes.length}` : s.label;
+  const label = SHORT_NAMES[s.label] ?? s.label;
+  return s.nodeIndexes.length > 1 ? `${label} ×${s.nodeIndexes.length}` : label;
 }
 
 /** The station the tour sets off from: where the first train leaves. */
