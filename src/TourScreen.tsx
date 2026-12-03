@@ -260,7 +260,9 @@ export function TourScreen({
       if (state !== "active" || preview) return;
       refresh();
       const id = nextIdRef.current;
-      if (!isAdminRef.current && isTourDayRef.current && id && blockY.current[id] != null) setTimeout(() => scrollToY(blockY.current[id]), 400);
+      // Tour day: back to where the group is now (organisers too). Any other day: the top.
+      if (isTourDayRef.current && id && blockY.current[id] != null) setTimeout(() => scrollToY(blockY.current[id]), 400);
+      else if (!isTourDayRef.current) scroller.current?.scrollTo({ y: 0, animated: false });
     });
     return () => sub.remove();
   }, [refresh]);
@@ -744,9 +746,9 @@ export function TourScreen({
               key={node.id}
               onLayout={(e) => {
                 blockY.current[node.id] = e.nativeEvent.layout.y;
-                // On opening, jump to where the group is now.
-                // (Not for the admin, who's usually editing somewhere specific.)
-                if (node.id === nextId && !autoScrolled.current && !isAdmin && isTourDayRef.current) {
+                // On opening, on the tour day only: jump to where the group is now (organisers too).
+                // Before the day it opens at the top, like a plan.
+                if (node.id === nextId && !autoScrolled.current && isTourDayRef.current) {
                   autoScrolled.current = true;
                   const y = e.nativeEvent.layout.y;
                   setTimeout(() => scrollToY(y), 250);
