@@ -349,6 +349,7 @@ export function TourScreen({
   const hasLive = plan.connections.some((c) => c.kind === "train" && (c.train.expectedDep != null || c.train.cancelled));
   const pubIds = plan.nodes.filter((n) => n.type === "pub").map((n) => n.id);
   const doneCount = pubIds.filter((id) => done[id]).length;
+  const skippedCount = pubIds.filter((id) => done[id] && skippedMap[id]).length;
   const nextId = pubIds.find((id) => !done[id]);
   nextIdRef.current = nextId ?? null;
   const route = buildRoute(plan, names, done);
@@ -639,7 +640,7 @@ export function TourScreen({
         </View>
         <View style={styles.headerRow}>
           <Text style={styles.progress}>
-            🍺 {doneCount}/{pubIds.length} pubs done
+            🍺 {doneCount - skippedCount}/{pubIds.length} pubs done{skippedCount ? ` · ${skippedCount} skipped` : ""}
           </Text>
           <View style={styles.liveBadge}>
             <View style={[styles.dot, { backgroundColor: offline ? C.gold : hasLive ? "#7BD88F" : "#8A8270" }]} />
