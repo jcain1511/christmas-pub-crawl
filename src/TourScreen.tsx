@@ -937,10 +937,9 @@ function StopCard(props: {
   return (
     <View style={[styles.card, isNext && styles.nextCard, done && styles.doneCard]}>
       <View style={styles.cardTop}>
-        <View style={{ flex: 1 }}>
+        <View style={styles.cardTopName}>
           {isNext && <Text style={styles.nextKicker}>⭐ UP NEXT</Text>}
           <Text style={[styles.pubName, toChoose && styles.toChoose]}>🍺 {node.name}</Text>
-          {node.town && <Text style={styles.town}>{node.town}</Text>}
         </View>
         {lastStop ? (
           <View style={styles.stayPill}>
@@ -968,6 +967,8 @@ function StopCard(props: {
           </Pressable>
         )}
       </View>
+
+      {node.town && <Text style={styles.town}>{node.town}</Text>}
 
       {tick.state === "open" && (
         <Pressable onPress={onMarkDone} style={({ pressed }) => [styles.markDone, pressed && { opacity: 0.8 }]}>
@@ -1085,7 +1086,7 @@ function WalkLink(props: { label: string; minutes: number; station: string; url:
       style={({ pressed }) => [styles.walk, pressed && { opacity: 0.6 }]}
       accessibilityRole="link"
     >
-      <View style={{ flex: 1 }}>
+      <View style={styles.walkText}>
         <Text style={styles.walkLabel}>
           🚶 {props.label}: <Text style={styles.walkMin}>{mins(props.minutes)}</Text>
         </Text>
@@ -1326,7 +1327,9 @@ const styles = StyleSheet.create({
   doneCard: { opacity: 0.55 },
   cardKicker: { fontSize: 11, fontWeight: "800", color: C.green, letterSpacing: 1 },
   nextKicker: { fontSize: 11, fontWeight: "800", color: C.amber, letterSpacing: 1, marginBottom: 2 },
-  cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  // With large text the time pill drops under the name rather than squeezing it.
+  cardTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", columnGap: 10, rowGap: 8 },
+  cardTopName: { flexGrow: 1, flexShrink: 1, flexBasis: 170 },
   pubName: { fontSize: 18, fontWeight: "700", color: C.ink },
   toChoose: { fontStyle: "italic", color: C.muted },
   town: { color: C.muted, marginTop: 1, marginLeft: 26 },
@@ -1348,7 +1351,8 @@ const styles = StyleSheet.create({
   timeChanged: { color: C.amber },
   was: { fontSize: 12, color: C.muted, textDecorationLine: "line-through", ...tabular },
 
-  walk: { flexDirection: "row", alignItems: "center", paddingVertical: 9, borderTopWidth: 1, borderTopColor: C.line, gap: 8 },
+  walk: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", paddingVertical: 9, borderTopWidth: 1, borderTopColor: C.line, columnGap: 8, rowGap: 4 },
+  walkText: { flexGrow: 1, flexShrink: 1, flexBasis: 180 },
   walkLabel: { color: C.ink },
   walkMin: { fontWeight: "800", ...tabular },
   walkStation: { color: C.muted, fontSize: 12, marginTop: 1, marginLeft: 22 },
