@@ -951,6 +951,11 @@ function StopCard(props: {
             <Text style={[styles.stayNum, styles.stayNumLong]}>Till the end</Text>
             <Text style={styles.stayUnit}>🎄 no train to catch</Text>
           </View>
+        ) : timing.stayMinutes != null && timing.stayMinutes <= 0 && !done ? (
+          <View style={[styles.stayPill, styles.stayPillBad]}>
+            <Text style={[styles.stayNum, styles.stayNumLong, styles.stayBad]}>Changes needed</Text>
+            <Text style={[styles.stayUnit, styles.stayBad]}>⚠️ no time here</Text>
+          </View>
         ) : timing.stayMinutes != null && (
           <View style={styles.stayPill}>
             {timing.stayMinutes >= 60 ? (
@@ -981,7 +986,13 @@ function StopCard(props: {
         </Pressable>
       )}
       {tick.state === "closed" && tick.note && <Text style={styles.markDoneNote}>🔒 {tick.note}</Text>}
-      {props.tight && !lastStop && <Text style={styles.tightNote}>⚠️ {props.tight} Tight, so keep an eye on the time.</Text>}
+      {!done && !lastStop && timing.stayMinutes != null && timing.stayMinutes <= 0 && (
+        <Text style={styles.noTimeNote}>
+          ⚠️ Changes needed: you'd get here too late for a drink before the next train. Skip this pub, or change the train
+          before or after it.
+        </Text>
+      )}
+      {props.tight && !lastStop && (timing.stayMinutes ?? 1) > 0 && <Text style={styles.tightNote}>⚠️ {props.tight} Tight, so keep an eye on the time.</Text>}
 
       {!done && (
         <>
@@ -1346,6 +1357,9 @@ const styles = StyleSheet.create({
   stayPill: { backgroundColor: C.greenSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, alignItems: "center" },
   stayNum: { fontSize: 20, fontWeight: "800", color: C.green, ...tabular },
   stayNumLong: { fontSize: 16 },
+  stayPillBad: { backgroundColor: "#F8E1DE" },
+  stayBad: { color: "#B3362C" },
+  noTimeNote: { color: "#B3362C", fontWeight: "700", fontSize: 14, marginTop: 8, lineHeight: 20 },
   stayUnit: { fontSize: 10, color: C.green, marginTop: -2 },
 
   tick: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.line, alignItems: "center", justifyContent: "center" },
