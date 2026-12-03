@@ -787,7 +787,8 @@ export function TourScreen({
                   // Test tours only: un-tick to try again.
                   onUndo={data.crawl.is_test ? () => toggleDone(node.id) : undefined}
                   onToggle={() => toggleDone(node.id)}
-                  onChoosePub={isAdmin && !done[node.id] ? () => setPickingPub(i) : undefined}
+                  // Once the tour's over (the day after), it's a record: no changing pubs (test tours excepted).
+                  onChoosePub={isAdmin && !done[node.id] && (nowOnTourDay !== Infinity || data.crawl.is_test) ? () => setPickingPub(i) : undefined}
                 />
               )}
               {outbound?.kind === "train" && !hideLeg && (
