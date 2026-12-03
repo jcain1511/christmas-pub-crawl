@@ -80,6 +80,12 @@ export function RouteMap(props: {
   const map = useRef<MapView>(null);
   // The rest of the region's railway (from the timetable), so lines follow the track.
   const [network, setNetwork] = useState<"loading" | "ok" | "failed">("loading");
+  // Android turns custom map pins into pictures: keep redrawing them briefly so their text is in the picture.
+  const [pinsSettled, setPinsSettled] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setPinsSettled(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     loadRailNetwork().then((ok) => setNetwork(ok ? "ok" : "failed"));
   }, []);
@@ -170,7 +176,7 @@ export function RouteMap(props: {
                 coordinate={toLatLng(STATION_POS[id])}
                 title={RAIL_NAMES[id] ?? findStation(id)?.name ?? id}
                 anchor={{ x: 0.5, y: 0.5 }}
-                tracksViewChanges={false}
+                tracksViewChanges={!pinsSettled}
               >
                 <View style={styles.through} />
               </Marker>
@@ -182,11 +188,13 @@ export function RouteMap(props: {
                 title={`${b.name} · joining point`}
                 description={`Train leaves ${formatHHMM(b.dep)}`}
                 anchor={{ x: 0.5, y: 0.5 }}
-                tracksViewChanges={false}
+                tracksViewChanges={!pinsSettled}
               >
                 <View style={styles.markerBox}>
                   <View style={styles.joinPin}>
-                    <Text style={styles.joinPinText}>JOIN</Text>
+                    <Text style={styles.joinPinText} allowFontScaling={false}>
+                      JOIN
+                    </Text>
                   </View>
                 </View>
               </Marker>
@@ -197,11 +205,13 @@ export function RouteMap(props: {
                 coordinate={toLatLng(origin)}
                 title={`${RAIL_NAMES[originCrs!] ?? findStation(originCrs!)?.name ?? originCrs} · start`}
                 anchor={{ x: 0.5, y: 0.5 }}
-                tracksViewChanges={false}
+                tracksViewChanges={!pinsSettled}
               >
                 <View style={styles.markerBox}>
                   <View style={styles.joinPin}>
-                    <Text style={styles.joinPinText}>START</Text>
+                    <Text style={styles.joinPinText} allowFontScaling={false}>
+                      START
+                    </Text>
                   </View>
                 </View>
               </Marker>
@@ -217,8 +227,12 @@ export function RouteMap(props: {
               >
                 <View style={styles.markerBox}>
                   <View style={[styles.trainNum, pinStyle(p.s.state)]}>
-                    <Text style={styles.trainNumEmoji}>🚆</Text>
-                    <Text style={[styles.trainNumText, { color: badgeInk(p.s.state) }]}>{p.n}</Text>
+                    <Text style={styles.trainNumEmoji} allowFontScaling={false}>
+                      🚆
+                    </Text>
+                    <Text style={[styles.trainNumText, { color: badgeInk(p.s.state) }]} allowFontScaling={false}>
+                      {p.n}
+                    </Text>
                   </View>
                 </View>
               </Marker>
@@ -239,7 +253,10 @@ export function RouteMap(props: {
             return (
               <View key={s.key} style={[styles.row, s.state === "next" && styles.rowNext]}>
                 <View style={[styles.badge, pinStyle(s.state)]}>
-                  <Text style={[styles.badgeText, { color: s.state === "todo" ? C.red : s.state === "next" ? BOARD : "#fff" }]}>
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={[styles.badgeText, { color: s.state === "todo" ? C.red : s.state === "next" ? BOARD : "#fff" }]}
+                  >
                     {i + 1}
                   </Text>
                 </View>
@@ -318,8 +335,9 @@ const styles = StyleSheet.create({
   listKicker: { fontFamily: MONO, color: C.red, fontSize: 12, fontWeight: "700", letterSpacing: 2, marginBottom: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: C.line },
   rowNext: { backgroundColor: C.goldSoft, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 10 },
-  badge: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 2 },
-  badgeText: { fontSize: 12, fontWeight: "800" },
+  badge: { minWidth: 28, height: 28, borderRadius: 14, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", borderWidth: 2 },
+  // No extra Android font padding, so the number sits in the middle of its circle.
+  badgeText: { fontSize: 12, fontWeight: "800", textAlign: "center", includeFontPadding: false, textAlignVertical: "center" },
   rowTown: { fontSize: 15, fontWeight: "700", color: C.ink },
   rowPubs: { fontSize: 12, color: C.muted, marginTop: 1 },
   rowStatus: { fontSize: 13, fontWeight: "700", color: C.muted, fontVariant: ["tabular-nums"] },
