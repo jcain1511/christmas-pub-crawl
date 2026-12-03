@@ -16,6 +16,11 @@ import { Button, Header, ui } from "../builder/ui";
 import { findStation } from "../builder/regionStations";
 import { tourLegs } from "../builder/legs";
 import type { Draft } from "../builder/builderApi";
+import { TRAIN_WINDOW_DAYS, trainsOpenOn } from "../builder/planner";
+
+const todayInLondon = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+const prettyDay = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
 const DRAFT_KEY = "chugalong.web.draft";
 const PRICE = "£5";
@@ -160,6 +165,12 @@ function Checkout({ draft, onBack }: { draft: Draft; onBack: () => void }) {
           ))}
           {(finish ?? start) && <Dot dim style={styles.callStation}>then {finish ? "on" : "back"} to {(finish ?? start)!.name}</Dot>}
         </Board>
+        {!!draft.date && trainsOpenOn(draft.date) > todayInLondon() && (
+          <Text style={styles.notice}>
+            🗓 The trains for {day} open on {prettyDay(trainsOpenOn(draft.date))}, {TRAIN_WINDOW_DAYS / 7} weeks before. You'll get your
+            code now and can plan the pubs; we'll suggest the best trains once they're available.
+          </Text>
+        )}
         <Text style={styles.disclaimer}>
           {trains.length} {trains.length === 1 ? "train" : "trains"}
           {chosen < trains.length ? ` (${trains.length - chosen} still our suggestion)` : ""}

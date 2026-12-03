@@ -753,6 +753,7 @@ export function TourEditor({
         <CalendarSheet
           value={draft.date}
           min={londonToday()}
+          max={oneYearOn(londonToday())}
           onClose={() => setCalendar(false)}
           onPick={(d) => {
             setCalendar(false);
@@ -968,7 +969,14 @@ function StationSearch(props: {
 
 /* ------------------------------------------------------------------ */
 
-function CalendarSheet(props: { value: string; min: string; onPick: (d: string) => void; onClose: () => void }) {
+/** Tours can be planned up to a year ahead (trains are chosen nearer the time). */
+function oneYearOn(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCFullYear(d.getUTCFullYear() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function CalendarSheet(props: { value: string; min: string; max?: string; onPick: (d: string) => void; onClose: () => void }) {
   const [month, setMonth] = useState(() => {
     const d = new Date(`${props.value || props.min}T12:00:00`);
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -1011,7 +1019,7 @@ function CalendarSheet(props: { value: string; min: string; onPick: (d: string) 
           {days.map((d, i) => {
             if (!d) return <View key={i} style={styles.cell} />;
             const v = iso(d);
-            const off = v < props.min;
+            const off = v < props.min || (!!props.max && v > props.max);
             const on = v === props.value;
             return (
               <Pressable key={i} disabled={off} onPress={() => props.onPick(v)} style={styles.cell}>
