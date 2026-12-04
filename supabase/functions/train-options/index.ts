@@ -9,6 +9,7 @@
 // Only admins of that tour can ask (keeps our rail API use down).
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { fetchStaffBoard, staffKey } from "../_shared/staffBoard.ts";
 
 const BOARD_URL =
   "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails";
@@ -44,9 +45,30 @@ Deno.serve(async (req) => {
     if (member?.role !== "admin") return json({ error: "Only the tour admin can change trains." }, 403);
 
     const apiKey = Deno.env.get("RAIL_DATA_API_KEY");
-    if (!apiKey) return json({ error: "Live trains aren't set up." }, 500);
+    const staff = staffKey();
+    if (!apiKey && !staff) return json({ error: "Live trains aren't set up." }, 500);
 
     const now = londonMinutes();
+
+    // Staff board: live status for the whole window, however far ahead.
+    if (staff) {
+      try {
+        const start = Math.max(planned - RANGE, now - 5);
+        const end = planned + RANGE;
+        const services = end > start ? await fetchStaffBoard(staff, from.trim(), londonDate(), start, end - start, to.trim()) : [];
+        const options = services
+          .map((s) => toOption(s, to.trim(), now))
+          .filter((o): o is NonNullable<typeof o> => o != null)
+          .filter((o) => Math.abs(circular(toMin(o.dep)! - planned)) <= RANGE)
+          .filter((o) => circular((toMin(o.expectedDep ?? o.dep) ?? 0) - now) >= -1)
+          .sort((a, b) => circular(toMin(a.dep)! - toMin(b.dep)!));
+        return json({ now: hhmm(now), options, note: null, fullDay: true });
+      } catch (e) {
+        if (!apiKey) throw e;
+        // Fall back to the public board below.
+      }
+    }
+
     // Board window: from max(planned-60, now-5) to planned+60, limited to what the board allows.
     const start = Math.max(planned - RANGE, now - 5);
     const end = planned + RANGE;
@@ -54,7 +76,7 @@ Deno.serve(async (req) => {
     const window = clamp(circular(end - now) - offset, 1, 120);
     const coversAll = circular(end - now) <= 119;
 
-    const services = await fetchBoard(apiKey, from.trim(), offset, window);
+    const services = await fetchBoard(apiKey!, from.trim(), offset, window);
     const options = services
       .map((s) => toOption(s, to.trim(), now))
       .filter((o): o is NonNullable<typeof o> => o != null)
@@ -153,6 +175,14 @@ function londonMinutes(): number {
       .map((x) => [x.type, x.value])
   );
   return Number(p.hour) * 60 + Number(p.minute);
+}
+function londonDate(): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(new Date())
+      .map((x) => [x.type, x.value])
+  );
+  return `${p.year}-${p.month}-${p.day}`;
 }
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
