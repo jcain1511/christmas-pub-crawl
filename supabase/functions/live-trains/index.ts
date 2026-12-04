@@ -21,6 +21,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { fetchStaffBoard, staffKey } from "../_shared/staffBoard.ts";
+import { finishRailCount, startRailCount } from "../_shared/railUsage.ts";
 
 const BOARD_URL =
   "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails";
@@ -39,6 +40,7 @@ type Json = Record<string, unknown>;
 
 Deno.serve(async (req) => {
   const debug = new URL(req.url).searchParams.get("debug") === "1";
+  startRailCount();
   const apiKey = Deno.env.get("RAIL_DATA_API_KEY");
   const staff = staffKey();
   if (!apiKey && !staff) return json({ error: "RAIL_DATA_API_KEY secret is not set" }, 500);
@@ -141,6 +143,11 @@ Deno.serve(async (req) => {
       report.push({ key, error: e instanceof Error ? e.message : String(e) });
     }
   }
+
+  // Requests used this run → daily counter, and an email to Jodie if it's getting busy.
+  // (At big scale, fetch each station's board once a minute and share it across all
+  // tours, rather than one request per tour train; or move to the Darwin Push Port.)
+  await finishRailCount(db, "live-trains");
 
   const legInfo = debug
     ? [...unique.entries()].map(([key, l]) => ({ key, dep: l.dep, arr: l.arr, ahead: l.dep - now, last: lastChecked.get(key) ?? null }))

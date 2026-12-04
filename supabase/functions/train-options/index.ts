@@ -10,6 +10,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { fetchStaffBoard, staffKey } from "../_shared/staffBoard.ts";
+import { finishRailCount, startRailCount } from "../_shared/railUsage.ts";
 
 const BOARD_URL =
   "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails";
@@ -23,6 +24,7 @@ type Json = Record<string, unknown>;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  startRailCount();
   try {
     const { crawlId, from, to, dep } = (await req.json()) as { crawlId: string; from: string; to: string; dep: string };
     const planned = toMin(dep);
@@ -62,6 +64,7 @@ Deno.serve(async (req) => {
           .filter((o) => Math.abs(circular(toMin(o.dep)! - planned)) <= RANGE)
           .filter((o) => circular((toMin(o.expectedDep ?? o.dep) ?? 0) - now) >= -1)
           .sort((a, b) => circular(toMin(a.dep)! - toMin(b.dep)!));
+        await finishRailCount(db, "Change train");
         return json({ now: hhmm(now), options, note: null, fullDay: true });
       } catch (e) {
         if (!apiKey) throw e;
@@ -84,6 +87,7 @@ Deno.serve(async (req) => {
       .filter((o) => circular((toMin(o.expectedDep ?? o.dep) ?? 0) - now) >= -1) // not already gone
       .sort((a, b) => circular(toMin(a.dep)! - toMin(b.dep)!));
 
+    await finishRailCount(db, "Change train");
     return json({
       now: hhmm(now),
       options,
