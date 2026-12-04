@@ -173,9 +173,9 @@ export async function syncLeaveAlerts(args: {
     };
 
     if (rec.ten != null && rec.ten <= now) {
-      // Already gone off: only again if the leave time has really changed (over 5 minutes).
-      const moved = rec.tenLeave != null ? leave - rec.tenLeave : (target - rec.ten) / 60_000;
-      if (Math.abs(moved) > BIG) sendNow({ from: leave - Math.round(moved) });
+      // Already gone off: nothing more from the phone. If the leave time then moves by over
+      // 5 minutes, the server sends everyone "your train time has changed" (it can reach
+      // locked phones, and sending it from one place means nobody gets it twice).
     } else {
       // Not gone off yet. Anchor it: small shifts (live delays flickering by a minute or two)
       // don't move it; a real change (over 5 minutes, e.g. a different train) re-times it.
