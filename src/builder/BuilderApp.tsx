@@ -24,8 +24,10 @@ import {
   type Account,
   type TourSummary,
   setTestPaused,
+  deleteTour,
 } from "./builderApi";
 import { TourEditor } from "./TourEditor";
+import { SwipeRow, type SwipeAction } from "./SwipeRow";
 import { Button, Header, ui } from "./ui";
 
 /**
@@ -595,6 +597,38 @@ function MyTours(props: {
   const open = (t: TourSummary) =>
     t.role === "member" || t.crawl_date <= today() || !t.region ? props.onOpenTour(t) : props.onOpen(t.id);
 
+  /** Permanently delete a tour you made, after checking. */
+  const confirmDelete = (t: TourSummary) =>
+    Alert.alert(
+      `Delete “${t.name}” for good?`,
+      "This deletes the tour, its pubs and trains for everyone on it. It can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deleteTour(t.id);
+              setHidden(t.id, false);
+              load();
+            } catch (e) {
+              Alert.alert("Not deleted", e instanceof Error ? e.message : "Try again.");
+            }
+          },
+        },
+      ]
+    );
+
+  /** What swiping a tour card left reveals. */
+  const swipeActions = (t: TourSummary, isPast: boolean): SwipeAction[] =>
+    t.is_owner
+      ? [
+          ...(isPast ? [{ label: "Hide", color: "#8A8378", onPress: () => setHidden(t.id, true) }] : []),
+          { label: "Delete", color: "#B3362C", onPress: () => confirmDelete(t) },
+        ]
+      : [{ label: isPast ? "Remove" : "Leave", color: "#B3362C", onPress: () => leave(t) }];
+
   const leave = (t: TourSummary) =>
     Alert.alert(
       "Leave this tour?",
@@ -723,7 +757,8 @@ function MyTours(props: {
 
         {upcoming.length > 0 && <Text style={ui.sectionTitle}>Coming up</Text>}
         {upcoming.map((t) => (
-          <Pressable key={t.id} onPress={() => open(t)} style={({ pressed }) => [ui.card, pressed && { opacity: 0.7 }]}>
+          <SwipeRow key={t.id} actions={swipeActions(t, false)}>
+          <Pressable onPress={() => open(t)} style={({ pressed }) => [ui.card, pressed && { opacity: 0.7 }]}>
             <View style={styles.nameRow}>
               <Text style={[styles.tourName, { flex: 1 }]}>{t.name}</Text>
               <Text style={[styles.badge, t.is_owner ? styles.badgeOwner : t.role === "admin" ? styles.badgeAdmin : null]}>
@@ -739,36 +774,25 @@ function MyTours(props: {
               <Pressable onPress={() => share(t)} hitSlop={8}>
                 <Text style={styles.shareLink}>Share</Text>
               </Pressable>
-              <View style={{ flex: 1 }} />
-              {!t.is_owner && (
-                <Pressable onPress={() => leave(t)} hitSlop={8}>
-                  <Text style={styles.leaveLink}>Leave</Text>
-                </Pressable>
-              )}
             </View>
             <Text style={styles.editHint}>{t.role === "member" || !t.region ? "Tap to open ›" : "Tap to edit ›"}</Text>
           </Pressable>
+          </SwipeRow>
         ))}
 
         {past.length > 0 && <Text style={[ui.sectionTitle, { marginTop: 8 }]}>Past tours</Text>}
         {past.map((t) => (
-          <Pressable key={t.id} onPress={() => open(t)} style={({ pressed }) => [ui.card, styles.pastCard, pressed && { opacity: 0.7 }]}>
+          <SwipeRow key={t.id} actions={swipeActions(t, true)}>
+          <Pressable onPress={() => open(t)} style={({ pressed }) => [ui.card, styles.pastCard, pressed && { opacity: 0.7 }]}>
             <Text style={styles.tourName}>🍻 {t.name}</Text>
             <Text style={ui.muted}>
               {prettyDate(t.crawl_date)} · {t.stops} {t.stops === 1 ? "pub" : "pubs"}
               {t.people != null ? ` · ${peopleLabel(t.people, true)}` : ""}
             </Text>
-            {!t.is_owner ? (
-              <Pressable onPress={() => leave(t)} hitSlop={8} style={{ alignSelf: "flex-end" }}>
-                <Text style={styles.leaveLink}>Remove</Text>
-              </Pressable>
-            ) : (
-              <Pressable onPress={() => setHidden(t.id, true)} hitSlop={8} style={{ alignSelf: "flex-end" }}>
-                <Text style={styles.leaveLink}>Hide</Text>
-              </Pressable>
-            )}
           </Pressable>
+          </SwipeRow>
         ))}
+        {(past.length > 0 || upcoming.length > 0) && <Text style={[ui.hint, { textAlign: "center" }]}>Swipe a tour left to hide, delete or leave it.</Text>}
 
         {hiddenPast.length > 0 && (
           <Pressable onPress={() => setShowHidden((v) => !v)} hitSlop={8} style={{ marginTop: 8 }}>
