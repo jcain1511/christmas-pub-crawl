@@ -100,6 +100,13 @@ export function TourScreen({
   const [pendingSkip, setPendingSkip] = useState<Record<string, boolean>>({});
   const [pendingBuffer, setPendingBuffer] = useState<number | null>(null);
 
+  // Re-draw every 30 seconds, so things like "Leave NOW" appear on time without a refresh.
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setClock((c) => c + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
   /* ---- Organisers: swipe right from the left edge to go back to My tours ---- */
   const swipeX = useRef(new Animated.Value(0)).current;
   const onBackRef = useRef(onBack);
@@ -823,6 +830,15 @@ export function TourScreen({
                   names={names}
                   done={!!done[node.id]}
                   skipped={!!skippedMap[node.id]}
+                  // From the leave time until the train goes (and until it's ticked off): "Leave NOW".
+                  leaveNow={
+                    !done[node.id] &&
+                    nowOnTourDay != null &&
+                    nowOnTourDay !== Infinity &&
+                    schedule.nodes[i].leave != null &&
+                    nowOnTourDay >= schedule.nodes[i].leave! &&
+                    !(schedule.connections[i]?.dep != null && nowOnTourDay > schedule.connections[i].dep!)
+                  }
                   canSkip={isAdmin && (data.crawl.is_test || (nowOnTourDay != null && nowOnTourDay !== Infinity))}
                   onSkip={() => confirmSkip(node.id, node.name)}
                   isNext={node.id === nextId}
@@ -958,6 +974,8 @@ function StopCard(props: {
   done: boolean;
   /** Ticked off as missed. */
   skipped?: boolean;
+  /** It's time to go: show "NOW" instead of the leave time. */
+  leaveNow?: boolean;
   /** Organiser on the day: can skip a pub that's left with no time. */
   canSkip?: boolean;
   onSkip?: () => void;
@@ -1063,7 +1081,14 @@ function StopCard(props: {
                 <Text style={styles.lastLeave}>Whenever you like 🍻</Text>
               </View>
             ) : (
-              <TimeBlock label="Expected leave" value={timing.leave} was={leaveMoved ? plannedTiming.leave : null} />
+              props.leaveNow ? (
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.timeLabel}>Leave</Text>
+                  <Text style={styles.leaveNowText}>NOW</Text>
+                </View>
+              ) : (
+                <TimeBlock label="Expected leave" value={timing.leave} was={leaveMoved ? plannedTiming.leave : null} />
+              )
             )}
           </View>
 
@@ -1435,6 +1460,7 @@ const styles = StyleSheet.create({
   timesRow: { flexDirection: "row", marginTop: 12, marginBottom: 6 },
   timeLabel: { fontSize: 11, color: C.muted, textTransform: "uppercase", letterSpacing: 0.5 },
   time: { fontSize: 22, fontWeight: "700", color: C.ink, ...tabular },
+  leaveNowText: { fontSize: 22, fontWeight: "900", color: "#B3362C", letterSpacing: 1 },
   timeChanged: { color: C.amber },
   was: { fontSize: 12, color: C.muted, textDecorationLine: "line-through", ...tabular },
 
