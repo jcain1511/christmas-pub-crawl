@@ -229,11 +229,12 @@ export function TourScreen({
 
   /* ---- Notifications ---------------------------------------------- */
 
-  // Ask once for permission. Admins also register for train alerts from the server.
+  // Ask once for permission, and register for alerts from the server: everyone gets
+  // "your train time has changed" (even with the app closed); organisers also get delays.
   useEffect(() => {
     if (preview) return;
     ensurePermission().then((ok) => {
-      if (ok && role === "admin") registerForPush();
+      if (ok) registerForPush();
     });
   }, [role, preview]);
 

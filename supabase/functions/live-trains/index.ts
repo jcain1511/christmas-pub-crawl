@@ -54,13 +54,13 @@ Deno.serve(async (req) => {
   const report: Json[] = [];
 
   // 1. Train legs on tours happening today.
-  const { data: crawls, error: crawlErr } = await db.from("crawls").select("id,name").eq("crawl_date", today);
+  const { data: crawls, error: crawlErr } = await db.from("crawls").select("id,name,station_buffer_min").eq("crawl_date", today);
   if (crawlErr) return json({ error: crawlErr.message }, 500);
   if (!crawls?.length) return json({ today, now: hhmm(now), checked: 0, note: "No tours today" });
 
   const { data: legs, error: legErr } = await db
     .from("crawl_connections")
-    .select("crawl_id,from_crs,to_crs,scheduled_dep,scheduled_arr")
+    .select("id,crawl_id,position,walk_to_station,from_crs,to_crs,scheduled_dep,scheduled_arr")
     .in("crawl_id", crawls.map((c) => c.id))
     .eq("kind", "train");
   if (legErr) return json({ error: legErr.message }, 500);
@@ -68,6 +68,8 @@ Deno.serve(async (req) => {
   // Same train on several tours → one check.
   const unique = new Map<string, { from: string; to: string; dep: number; arr: number }>();
   const crawlsByKey = new Map<string, Set<string>>();
+  // Every tour leg on each train (for "your train time has changed" pushes).
+  const legsByKey = new Map<string, TourLeg[]>();
   for (const l of legs ?? []) {
     const dep = toMin(l.scheduled_dep), arr = toMin(l.scheduled_arr);
     if (dep == null || arr == null || !l.from_crs || !l.to_crs) continue;
@@ -76,8 +78,17 @@ Deno.serve(async (req) => {
     unique.set(key, { from, to, dep, arr: arr < dep ? arr + 1440 : arr });
     if (!crawlsByKey.has(key)) crawlsByKey.set(key, new Set());
     crawlsByKey.get(key)!.add(l.crawl_id as string);
+    if (!legsByKey.has(key)) legsByKey.set(key, []);
+    legsByKey.get(key)!.push({ connId: l.id, crawlId: l.crawl_id, position: l.position, walk: l.walk_to_station ?? 0, dep });
   }
   const crawlNames = new Map((crawls ?? []).map((c) => [c.id as string, (c.name as string) ?? "Your tour"]));
+  const buffers = new Map<string, number>((crawls ?? []).map((c: Json): [string, number] => [c.id as string, Number(c.station_buffer_min ?? 0)]));
+  // The stop before each leg (to name the pub, and skip it once it's ticked off).
+  const { data: nodeRows } = await db
+    .from("crawl_nodes")
+    .select("crawl_id,position,type,label,completed_at,venue:venues(name)")
+    .in("crawl_id", crawls.map((c) => c.id));
+  const nodeAt = new Map<string, Json>((nodeRows ?? []).map((n: Json): [string, Json] => [`${n.crawl_id}|${n.position}`, n]));
   const alerts: Json[] = [];
 
   // 2. Which are worth checking right now?
@@ -130,6 +141,15 @@ Deno.serve(async (req) => {
       const { error } = await db.from("service_cache").upsert(row, { onConflict: "provider,service_key,service_date" });
       if (error) throw new Error(error.message);
       report.push({ key, matched: !!match, ...(debug ? { row } : { delayDep: row.delay_dep_min, cancelled: row.cancelled }) });
+      // Everyone on the tour: "your train time has changed" when the leave time moves 5+ minutes.
+      for (const leg of legsByKey.get(key) ?? []) {
+        try {
+          const r = await announceLeave(db, leg, buffers.get(leg.crawlId) ?? 0, nodeAt.get(`${leg.crawlId}|${leg.position}`), row, now);
+          if (r) alerts.push(r);
+        } catch (e) {
+          alerts.push({ connId: leg.connId, error: e instanceof Error ? e.message : String(e) });
+        }
+      }
       if (row.found && (row.cancelled || (row.delay_dep_min ?? 0) >= DELAY_ALERT_MIN)) {
         for (const crawlId of crawlsByKey.get(key) ?? []) {
           try {
@@ -154,6 +174,80 @@ Deno.serve(async (req) => {
     : undefined;
   return json({ today, now: hhmm(now), nowMin: now, board: staff ? "staff" : "public", legsToday: unique.size, checked: due.length, report, alerts, legInfo });
 });
+
+/* ------------------------------------------------------------------ */
+/* Everyone: "your train time has changed"                             */
+/* ------------------------------------------------------------------ */
+
+interface TourLeg {
+  connId: string;
+  crawlId: string;
+  position: number;
+  walk: number;
+  /** Planned departure (minutes), as the tour has it now (after any train change). */
+  dep: number;
+}
+
+/** Only push about changes over this many minutes… */
+const LEAVE_CHANGE_MIN = 5;
+/** …and only once the leave time is this close (no pings hours ahead). */
+const LEAVE_PUSH_WITHIN = 30;
+
+/**
+ * Phones set their own 10-minute and leave-now alerts, but a locked phone can't hear about
+ * a delay. So the server tells everyone on the tour when the time to leave a pub moves by
+ * more than 5 minutes, close to that time. Once per real change (leave_announced).
+ */
+// deno-lint-ignore no-explicit-any
+async function announceLeave(db: any, leg: TourLeg, buffer: number, node: Json | undefined, row: ReturnType<typeof toCacheRow> | ReturnType<typeof notFoundRow>, now: number): Promise<Json | null> {
+  if (!row.found || row.cancelled || row.delay_dep_min == null) return null; // cancellations: organisers are told
+  if (!node || node.type !== "pub" || node.completed_at) return null; // not a pub, or already left
+  const planned = leg.dep - buffer - leg.walk;
+  const leave = planned + row.delay_dep_min;
+
+  const { data: existing } = await db.from("leave_announced").select("leave_min").eq("connection_id", leg.connId).maybeSingle();
+  let told: number = existing?.leave_min ?? planned;
+  if (!existing) {
+    await db.from("leave_announced").insert({ connection_id: leg.connId, crawl_id: leg.crawlId, leave_min: planned });
+    told = planned;
+  }
+  if (Math.abs(leave - told) <= LEAVE_CHANGE_MIN) return null;
+  if (Math.min(leave, told) - now > LEAVE_PUSH_WITHIN) return null; // not close yet
+  if (leave < now - 5) return null; // too late to matter
+
+  // Claim it (only if nobody else has since), so it's sent once.
+  const { data: claimed } = await db
+    .from("leave_announced")
+    .update({ leave_min: leave, updated_at: new Date().toISOString() })
+    .eq("connection_id", leg.connId)
+    .eq("leave_min", told)
+    .select("connection_id");
+  if (!claimed?.length) return null;
+
+  const venue = node.venue as Json | null;
+  const label = String(node.label ?? "");
+  const where = /^pub to choose/i.test(label) ? "the pub" : String(venue?.name ?? label ?? "the pub");
+  const { data: members } = await db.from("crawl_members").select("user_id").eq("crawl_id", leg.crawlId);
+  const ids = (members ?? []).map((m: Json) => m.user_id);
+  if (!ids.length) return { connId: leg.connId, sent: 0, note: "nobody on the tour" };
+  const { data: tokens } = await db.from("push_tokens").select("expo_token").in("user_id", ids);
+  const messages = [...new Set((tokens ?? []).map((t: Json) => t.expo_token as string))].map((to) => ({
+    to,
+    title: "🚆 Your train time has changed",
+    body: `Check the app for the latest times, and be ready to leave ${where} any minute. We'll tell you when it's time to go.`,
+    sound: "default",
+    priority: "high",
+    channelId: "tour-alerts",
+    data: { crawlId: leg.crawlId, kind: "leave-change" },
+  }));
+  if (!messages.length) return { connId: leg.connId, sent: 0, note: "no phones registered" };
+  const res = await fetch("https://exp.host/--/api/v2/push/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(messages),
+  });
+  return { connId: leg.connId, leaveChange: `${hhmm(told)} → ${hhmm(leave)}`, sent: messages.length, status: res.status };
+}
 
 /* ------------------------------------------------------------------ */
 /* Admin alerts                                                        */
