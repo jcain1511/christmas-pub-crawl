@@ -39,7 +39,7 @@ import {
   deleteTour,
 } from "./builderApi";
 import { TourEditor } from "./TourEditor";
-import { SwipeRow, type SwipeAction } from "./SwipeRow";
+import { closeSwipeRows, closeSwipeRowsOutside, SwipeRow, type SwipeAction } from "./SwipeRow";
 import { Button, Header, ui } from "./ui";
 
 /**
@@ -634,10 +634,10 @@ function MyTours(props: {
   const swipeActions = (t: TourSummary, isPast: boolean): SwipeAction[] =>
     t.is_owner
       ? [
-          ...(isPast ? [{ label: "Hide", color: "#8A8378", onPress: () => setHidden(t.id, true) }] : []),
-          { label: "Delete", color: "#B3362C", onPress: () => confirmDelete(t) },
+          ...(isPast ? [{ label: "Hide", icon: "🙈", color: "#6E675E", onPress: () => setHidden(t.id, true) }] : []),
+          { label: "Delete", icon: "🗑️", color: "#B3362C", onPress: () => confirmDelete(t) },
         ]
-      : [{ label: isPast ? "Remove" : "Leave", color: "#B3362C", onPress: () => leave(t) }];
+      : [{ label: isPast ? "Remove" : "Leave", icon: "👋", color: "#B3362C", onPress: () => leave(t) }];
 
   const leave = (t: TourSummary) =>
     Alert.alert(
@@ -664,7 +664,11 @@ function MyTours(props: {
     Share.share({ message: inviteMessage(t.name, prettyDate(t.crawl_date), t.share_code) });
 
   return (
-    <View style={ui.screen}>
+    <View
+      style={ui.screen}
+      // A tap anywhere but an open tour card closes its swipe buttons.
+      onStartShouldSetResponderCapture={(e) => (closeSwipeRowsOutside(e.nativeEvent.pageX, e.nativeEvent.pageY), false)}
+    >
       <StatusBar style="light" />
       <Header
         title="My tours"
@@ -681,6 +685,7 @@ function MyTours(props: {
       />
       <ScrollView
         contentContainerStyle={ui.body}
+        onScrollBeginDrag={closeSwipeRows}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}
       >
         {name === null || editingName ? (
@@ -897,7 +902,7 @@ const styles = StyleSheet.create({
   codeChip: { backgroundColor: C.greenSoft, color: C.green, fontWeight: "800", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, overflow: "hidden", ...ui.tabular },
   shareLink: { color: C.red, fontWeight: "800" },
   editHint: { color: C.muted, fontSize: 12, marginTop: 8, textAlign: "right" },
-  pastCard: { opacity: 0.85 },
+  pastCard: { backgroundColor: "#FBF8F3" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   badge: { fontSize: 11, fontWeight: "800", color: C.muted, backgroundColor: C.line, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden" },
   badgeOwner: { color: "#fff", backgroundColor: C.red },
