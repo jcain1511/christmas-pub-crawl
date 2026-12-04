@@ -1,5 +1,7 @@
 import { StatusBar } from "expo-status-bar";
+import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
 import { forgetJoined, getJoined, leaveTour, rememberJoined, type Joined } from "./src/api";
 import { clearAllAlerts } from "./src/notifications";
 import { BuilderApp, type BuilderStart } from "./src/builder/BuilderApp";
@@ -18,6 +20,13 @@ import { TourScreen } from "./src/TourScreen";
  * Builder preview (hidden code): sign in to build tours; tours you join while
  * signed in also appear under My tours.
  */
+/** The tour a tapped notification is about (our alerts carry tourId; server pushes carry crawlId). */
+function tourIdFrom(resp: Notifications.NotificationResponse | null | undefined): string | null {
+  const data = (resp?.notification.request.content.data ?? {}) as { tourId?: unknown; crawlId?: unknown };
+  const id = data.tourId ?? data.crawlId;
+  return typeof id === "string" && id ? id : null;
+}
+
 export default function App() {
   const [joined, setJoined] = useState<Joined | null | undefined>(undefined);
   // Where the front page opens (My tours for signed-in organisers, a tour's settings, …).
@@ -25,11 +34,49 @@ export default function App() {
   // Signed in with a proper account (not just a tour code)?
   const [hasAccount, setHasAccount] = useState(false);
 
+  /** Open a particular tour (from a tapped notification), if this phone can. */
+  const openTour = useCallback(async (id: string, account: unknown): Promise<boolean> => {
+    const current = await getJoined();
+    if (current?.crawlId === id) {
+      setBuilder(null);
+      setJoined(current);
+      return true;
+    }
+    if (!account) return false;
+    const t = await myTours()
+      .then((list) => list.find((x) => x.id === id))
+      .catch(() => undefined);
+    if (!t) return false;
+    const tj: Joined = { crawlId: t.id, role: t.role };
+    await rememberJoined(tj);
+    setBuilder(null);
+    setJoined(tj);
+    return true;
+  }, []);
+
+  // Tapping a notification while the app is open or in the background: go to that tour.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const sub = Notifications.addNotificationResponseReceivedListener(async (resp) => {
+      const id = tourIdFrom(resp);
+      if (!id) return;
+      Notifications.clearLastNotificationResponse();
+      openTour(id, await getAccount());
+    });
+    return () => sub.remove();
+  }, [openTour]);
+
   useEffect(() => {
     (async () => {
       const j = await getJoined();
       const account = await getAccount();
       setHasAccount(!!account);
+      // Opened by tapping a notification: straight to that tour.
+      const tapped = Platform.OS === "web" ? null : tourIdFrom(Notifications.getLastNotificationResponse());
+      if (tapped) {
+        Notifications.clearLastNotificationResponse();
+        if (await openTour(tapped, account)) return;
+      }
       if (j || !account) {
         // Not on a tour: make sure no old tour alerts are left on the phone.
         if (!j) clearAllAlerts();
