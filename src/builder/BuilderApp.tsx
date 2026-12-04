@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { Alert } from "../dialog";
 import { StatusBar } from "expo-status-bar";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AgreeLine, LegalLinks } from "../Legal";
 import { forgetJoined, joinWithCode, OrganiserCodeError, savedName, type Joined } from "../api";
 import { C, SIGN } from "../theme";
@@ -37,6 +38,9 @@ type Screen =
   | { name: "signin" }
   | { name: "tours" }
   | { name: "edit"; id: string | null; page?: "stops" | "trains" | "share" | "preview" };
+
+/** Past tours hidden from My tours on this phone. */
+const HIDDEN_KEY = "mtp_hidden_past_tours";
 
 export type BuilderStart = "landing" | "tours" | { editId: string; page: "stops" | "trains" };
 
@@ -542,7 +546,23 @@ function MyTours(props: {
   const listed = (tours ?? []).filter((t) => !(t.is_test && t.test_paused));
   const todays = listed.filter((t) => t.crawl_date === today());
   const upcoming = listed.filter((t) => t.crawl_date > today()).reverse();
-  const past = listed.filter((t) => t.crawl_date < today());
+  // Past tours you've hidden from your list (kept on this phone; the tour itself isn't touched).
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [showHidden, setShowHidden] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(HIDDEN_KEY)
+      .then((v) => setHiddenIds(v ? JSON.parse(v) : []))
+      .catch(() => {});
+  }, []);
+  const setHidden = (id: string, hide: boolean) =>
+    setHiddenIds((prev) => {
+      const next = hide ? [...new Set([...prev, id])] : prev.filter((x) => x !== id);
+      AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  const pastAll = listed.filter((t) => t.crawl_date < today());
+  const past = pastAll.filter((t) => !hiddenIds.includes(t.id));
+  const hiddenPast = pastAll.filter((t) => hiddenIds.includes(t.id));
   const [showPaused, setShowPaused] = useState(false);
 
   const switchTest = (t: TourSummary, off: boolean) =>
@@ -738,13 +758,35 @@ function MyTours(props: {
               {prettyDate(t.crawl_date)} · {t.stops} {t.stops === 1 ? "pub" : "pubs"}
               {t.people != null ? ` · ${peopleLabel(t.people, true)}` : ""}
             </Text>
-            {!t.is_owner && (
+            {!t.is_owner ? (
               <Pressable onPress={() => leave(t)} hitSlop={8} style={{ alignSelf: "flex-end" }}>
                 <Text style={styles.leaveLink}>Remove</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={() => setHidden(t.id, true)} hitSlop={8} style={{ alignSelf: "flex-end" }}>
+                <Text style={styles.leaveLink}>Hide</Text>
               </Pressable>
             )}
           </Pressable>
         ))}
+
+        {hiddenPast.length > 0 && (
+          <Pressable onPress={() => setShowHidden((v) => !v)} hitSlop={8} style={{ marginTop: 8 }}>
+            <Text style={ui.sectionTitle}>
+              🙈 Hidden tours ({hiddenPast.length}) {showHidden ? "▾" : "›"}
+            </Text>
+          </Pressable>
+        )}
+        {showHidden &&
+          hiddenPast.map((t) => (
+            <View key={t.id} style={[ui.card, styles.pastCard]}>
+              <Text style={styles.tourName}>{t.name}</Text>
+              <Text style={ui.muted}>{prettyDate(t.crawl_date)}</Text>
+              <Pressable onPress={() => setHidden(t.id, false)} hitSlop={8} style={{ alignSelf: "flex-start", marginTop: 8 }}>
+                <Text style={styles.shareLink}>Show in my list again ›</Text>
+              </Pressable>
+            </View>
+          ))}
 
         {paused.length > 0 && (
           <Pressable onPress={() => setShowPaused((v) => !v)} hitSlop={8} style={{ marginTop: 8 }}>
