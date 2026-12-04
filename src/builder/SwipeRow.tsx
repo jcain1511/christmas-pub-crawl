@@ -5,6 +5,8 @@ export interface SwipeAction {
   label: string;
   icon: string;
   color: string;
+  /** Text colour on the button (white unless the colour is light). */
+  textColor?: string;
   onPress: () => void;
 }
 
@@ -28,7 +30,18 @@ export function closeSwipeRows() {
  * A card you can swipe left to reveal buttons behind it (like Mail on an iPhone).
  * Swipe back, tap the card, tap anywhere else or scroll to close it.
  */
-export function SwipeRow({ children, actions }: { children: ReactNode; actions: SwipeAction[] }) {
+export function SwipeRow({
+  children,
+  actions,
+  onSwiping,
+}: {
+  children: ReactNode;
+  actions: SwipeAction[];
+  /** Called with true while a sideways swipe is under way (so the list can stop scrolling), then false. */
+  onSwiping?: (active: boolean) => void;
+}) {
+  const onSwipingRef = useRef(onSwiping);
+  onSwipingRef.current = onSwiping;
   const x = useRef(new Animated.Value(0)).current;
   const isOpen = useRef(false);
   const [openNow, setOpenNow] = useState(false);
@@ -59,10 +72,12 @@ export function SwipeRow({ children, actions }: { children: ReactNode; actions: 
 
   const pan = useRef(
     PanResponder.create({
-      // Only take over clearly sideways drags, so scrolling the list still works.
-      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      // Claim sideways drags early (before the list starts scrolling); up/down still scrolls.
+      onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 5 && Math.abs(g.dx) > Math.abs(g.dy),
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 5 && Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
+        onSwipingRef.current?.(true);
         if (openRow && openRow !== self) openRow.close();
       },
       onPanResponderMove: (_e, g) => {
@@ -70,10 +85,14 @@ export function SwipeRow({ children, actions }: { children: ReactNode; actions: 
         x.setValue(Math.min(0, Math.max(-widthRef.current - 24, start + g.dx)));
       },
       onPanResponderRelease: (_e, g) => {
+        onSwipingRef.current?.(false);
         const start = isOpen.current ? -widthRef.current : 0;
         settle(start + g.dx < -widthRef.current / 2 || g.vx < -0.5);
       },
-      onPanResponderTerminate: () => settle(isOpen.current),
+      onPanResponderTerminate: () => {
+        onSwipingRef.current?.(false);
+        settle(isOpen.current);
+      },
     })
   ).current;
 
@@ -101,7 +120,7 @@ export function SwipeRow({ children, actions }: { children: ReactNode; actions: 
             accessibilityLabel={a.label}
           >
             <Text style={styles.actionIcon}>{a.icon}</Text>
-            <Text style={styles.actionText}>{a.label}</Text>
+            <Text style={[styles.actionText, a.textColor ? { color: a.textColor } : null]}>{a.label}</Text>
           </Pressable>
         ))}
       </Animated.View>
