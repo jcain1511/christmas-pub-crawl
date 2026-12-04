@@ -753,7 +753,13 @@ function MyTours(props: {
         {!tours && !error ? <ActivityIndicator color={C.red} style={{ marginTop: 20 }} /> : null}
 
         {todays.map((t) => (
-          <Pressable key={t.id} onPress={() => open(t)} style={({ pressed }) => [ui.card, styles.todayCard, pressed && { opacity: 0.8 }]}>
+          // Real tours on the day can't be swiped away; test tours can be deleted.
+          <SwipeRow
+            key={t.id}
+            actions={t.is_test && t.is_owner ? [{ label: "Delete", icon: "🗑️", color: SWIPE_RED, onPress: () => confirmDelete(t) }] : []}
+            onSwiping={(on) => setScrollOn(!on)}
+          >
+          <Pressable onPress={() => open(t)} style={({ pressed }) => [ui.card, styles.todayCard, pressed && { opacity: 0.8 }]}>
             <Text style={styles.todayKicker}>🎉 TODAY</Text>
             <Text style={styles.tourName}>{t.name}</Text>
             <Text style={ui.muted}>
@@ -774,6 +780,7 @@ function MyTours(props: {
               </Pressable>
             )}
           </Pressable>
+          </SwipeRow>
         ))}
 
         {upcoming.length > 0 && <Text style={ui.sectionTitle}>Coming up</Text>}
@@ -842,7 +849,12 @@ function MyTours(props: {
         )}
         {showPaused &&
           paused.map((t) => (
-            <View key={t.id} style={[ui.card, styles.pastCard]}>
+            <SwipeRow
+              key={t.id}
+              actions={t.is_owner ? [{ label: "Delete", icon: "🗑️", color: SWIPE_RED, onPress: () => confirmDelete(t) }] : []}
+              onSwiping={(on) => setScrollOn(!on)}
+            >
+            <View style={[ui.card, styles.pastCard]}>
               <Text style={styles.tourName}>{t.name}</Text>
               <Text style={ui.muted}>
                 {t.stops} {t.stops === 1 ? "pub" : "pubs"} · switched off
@@ -853,6 +865,7 @@ function MyTours(props: {
                 </Pressable>
               )}
             </View>
+            </SwipeRow>
           ))}
 
         {tours && tours.length === 0 ? (
