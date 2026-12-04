@@ -10,7 +10,9 @@ export interface SwipeAction {
   onPress: () => void;
 }
 
-const ACTION_WIDTH = 78;
+const ACTION_WIDTH = 76;
+/** Space between the card and each button. */
+const GAP = 8;
 
 /* ---- Only one row open at a time; tapping elsewhere closes it ---------------- */
 
@@ -47,7 +49,7 @@ export function SwipeRow({
   const [openNow, setOpenNow] = useState(false);
   const box = useRef<ComponentRef<typeof View>>(null);
   const rect = useRef({ x: 0, y: 0, w: 0, h: 0 });
-  const width = actions.length * ACTION_WIDTH;
+  const width = actions.length * (ACTION_WIDTH + GAP);
   const widthRef = useRef(width);
   widthRef.current = width;
 
@@ -103,23 +105,17 @@ export function SwipeRow({
   return (
     <View ref={box} collapsable={false}>
       <Animated.View style={[styles.actions, { width, opacity: reveal }]}>
-        {actions.map((a, i) => (
+        {actions.map((a) => (
           <Pressable
             key={a.label}
             onPress={() => {
               settle(false);
               a.onPress();
             }}
-            style={({ pressed }) => [
-              styles.action,
-              { backgroundColor: a.color },
-              i === actions.length - 1 && styles.lastAction,
-              pressed && { opacity: 0.8 },
-            ]}
+            style={({ pressed }) => [styles.action, { backgroundColor: a.color }, pressed && { opacity: 0.8 }]}
             accessibilityRole="button"
             accessibilityLabel={a.label}
           >
-            <Text style={styles.actionIcon}>{a.icon}</Text>
             <Text style={[styles.actionText, a.textColor ? { color: a.textColor } : null]}>{a.label}</Text>
           </Pressable>
         ))}
@@ -134,19 +130,8 @@ export function SwipeRow({
 }
 
 const styles = StyleSheet.create({
-  actions: {
-    position: "absolute",
-    right: 0,
-    top: 0,
-    bottom: 0,
-    flexDirection: "row",
-    // Square where the card slides over it; rounded only on the outside edge, like the card.
-    borderTopRightRadius: 14,
-    borderBottomRightRadius: 14,
-    overflow: "hidden",
-  },
-  action: { width: ACTION_WIDTH, alignItems: "center", justifyContent: "center", gap: 4 },
-  lastAction: { borderTopRightRadius: 14, borderBottomRightRadius: 14 },
-  actionIcon: { fontSize: 20 },
-  actionText: { color: "#fff", fontWeight: "700", fontSize: 13, letterSpacing: 0.3 },
+  // Separate rounded buttons beside the card, with a small gap (matching the card's corners).
+  actions: { position: "absolute", right: 0, top: 0, bottom: 0, flexDirection: "row", gap: GAP, paddingLeft: GAP },
+  action: { width: ACTION_WIDTH, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  actionText: { color: "#fff", fontWeight: "800", fontSize: 15 },
 });
