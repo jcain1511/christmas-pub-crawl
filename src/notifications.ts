@@ -153,15 +153,21 @@ export async function syncLeaveAlerts(args: {
     const target = at(crawlDate, leave - 10).getTime();
     const leaveNow = at(crawlDate, leave);
     const body = `Leave ${where} at ${formatHHMM(leave)} for the ${formatHHMM(dep)} from ${station}.`;
-    const sendNow = () => {
+    const sendNow = (change?: { from: number }) => {
       if (leaveNow.getTime() - now <= 2 * 60_000) return;
       nowAlerts.push({
         id: `mtp_${tourId}_${node.id}_10now`,
         when: new Date(now + 2000),
-        title: TITLES.tenMinutes,
+        // After the 10-minute warning has already gone off, say what's changed rather than
+        // sending a second "10 minute warning" that doesn't match the clock.
+        title: change
+          ? `🕐 ${leave > change.from ? "Later" : "Earlier"} leave time: ${formatHHMM(leave)}`
+          : TITLES.tenMinutes,
         sound: SOUNDS.tenMinutes,
         channel: TEN_CHANNEL,
-        body,
+        body: change
+          ? `Change of plan: leave ${where} at ${formatHHMM(leave)} instead of ${formatHHMM(change.from)}, for the ${formatHHMM(dep)} from ${station}.`
+          : body,
       });
       rec.ten = now;
       rec.tenLeave = leave;
@@ -170,7 +176,7 @@ export async function syncLeaveAlerts(args: {
     if (rec.ten != null && rec.ten <= now) {
       // Already gone off: only again if the leave time has really changed (over 5 minutes).
       const moved = rec.tenLeave != null ? leave - rec.tenLeave : (target - rec.ten) / 60_000;
-      if (Math.abs(moved) > BIG) sendNow();
+      if (Math.abs(moved) > BIG) sendNow({ from: leave - Math.round(moved) });
     } else {
       // Not gone off yet. Anchor it: small shifts (live delays flickering by a minute or two)
       // don't move it; a real change (over 5 minutes, e.g. a different train) re-times it.
