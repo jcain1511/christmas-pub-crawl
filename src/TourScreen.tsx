@@ -3,7 +3,7 @@ import { DataCredits, LegalLinks } from "./Legal";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, AppState, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, AppState, Dimensions, Linking, Modal, PanResponder, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { Alert } from "./dialog";
 import {
   computeSchedule,
@@ -99,6 +99,27 @@ export function TourScreen({
   const [pendingDone, setPendingDone] = useState<Record<string, boolean>>({});
   const [pendingSkip, setPendingSkip] = useState<Record<string, boolean>>({});
   const [pendingBuffer, setPendingBuffer] = useState<number | null>(null);
+
+  /* ---- Organisers: swipe right from the left edge to go back to My tours ---- */
+  const swipeX = useRef(new Animated.Value(0)).current;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+  const edgeSwipe = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_e, g) => g.dx > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderMove: (_e, g) => swipeX.setValue(Math.max(0, g.dx)),
+      onPanResponderRelease: (_e, g) => {
+        const width = Dimensions.get("window").width;
+        if (g.dx > width * 0.3 || (g.dx > 40 && g.vx > 0.5)) {
+          Animated.timing(swipeX, { toValue: width, duration: 180, useNativeDriver: true }).start(() => onBackRef.current?.());
+        } else {
+          Animated.spring(swipeX, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+        }
+      },
+      onPanResponderTerminate: () => Animated.spring(swipeX, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start(),
+    })
+  ).current;
 
   // Test-only live data, on this phone only, until the real feed is connected.
   const [testDelay, setTestDelay] = useState(0);
@@ -453,7 +474,7 @@ export function TourScreen({
     ]);
 
   return (
-    <View style={styles.screen}>
+    <Animated.View style={[styles.screen, { transform: [{ translateX: swipeX }] }]}>
       <StatusBar style="light" />
       {pickingLeg != null && plan.connections[pickingLeg]?.kind === "train" && (
         <TrainPicker
@@ -860,7 +881,9 @@ export function TourScreen({
         )}
         <LegalLinks />
       </ScrollView>
-    </View>
+      {/* Swipe right from the left edge: back to My tours (organisers with an account). */}
+      {!preview && onBack && <View style={styles.edgeSwipe} {...edgeSwipe.panHandlers} />}
+    </Animated.View>
   );
 }
 
@@ -1377,6 +1400,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 14, padding: 16, marginTop: 4, borderWidth: 2, borderColor: "transparent" },
   originCard: { backgroundColor: C.greenSoft },
   nextCard: { borderColor: C.gold, backgroundColor: "#FFFCF3" },
+  edgeSwipe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 22 },
   doneCard: { opacity: 0.55 },
   skippedCard: { opacity: 0.75, backgroundColor: "#FBEAE8", borderColor: "#E9B8B2", borderWidth: 1 },
   skippedName: { color: "#B3362C", textDecorationLine: "line-through" },
