@@ -94,6 +94,8 @@ export function TrainPicker(props: {
   // On the day: timetabled trains beyond the live board's 2 hours, so there's always a later option to see.
   const [later, setLater] = useState<TrainOption[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  // The server has live times for the whole day (staff feed), however far ahead.
+  const [fullDay, setFullDay] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -103,6 +105,18 @@ export function TrainPicker(props: {
     setLater([]);
     try {
       if (timetableDate) {
+        // With the full-day (staff) feed on the server, live times reach this far ahead too.
+        try {
+          const r = await getTrainOptions({ crawlId, from: t.fromCrs, to: t.toCrs, dep: current });
+          if (r.fullDay) {
+            setFullDay(true);
+            setOptions(r.options);
+            setNote(null);
+            return;
+          }
+        } catch {
+          // Use the timetable below.
+        }
         const all = await trainsBetween(t.fromCrs, t.toCrs, timetableDate);
         const d = new Date();
         const now = d.getHours() * 60 + d.getMinutes();
@@ -135,6 +149,8 @@ export function TrainPicker(props: {
       const r = await getTrainOptions({ crawlId, from: t.fromCrs, to: t.toCrs, dep: formatHHMM(anchor) });
       setOptions(r.options);
       setNote(r.note);
+      setFullDay(!!r.fullDay);
+      if (r.fullDay) return; // every train in the window already has live times
       // Later trains from the timetable: past the end of the live board, within the same window.
       try {
         const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
@@ -330,7 +346,7 @@ export function TrainPicker(props: {
                 <Text style={styles.muted}>No other trains to {to} within an hour and a half.</Text>
               </View>
             ) : (
-              options.map((o) => row(o, !!timetableDate))
+              options.map((o) => row(o, !!timetableDate && !fullDay))
             )}
             {!timetableDate && later.length > 0 && (
               <>

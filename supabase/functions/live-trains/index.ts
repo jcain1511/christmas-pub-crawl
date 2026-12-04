@@ -10,10 +10,17 @@
 // that tour's ADMINS only (so they can review and swap trains). Each alert is
 // sent once (notification_log), and again only if the delay gets 5+ min worse.
 //
-// Secrets: RAIL_DATA_API_KEY (set in Edge Functions → Secrets).
+// With the STAFF board (RAIL_DATA_STAFF_API_KEY set) it checks every train on
+// the tour from the morning, not just the next 2 hours: trains over 2 hours
+// away every 15 minutes, nearer ones every minute. So a train cancelled early
+// in the day shows (and alerts the organisers) hours before it's due. Without
+// that key, or if the staff board fails, it uses the public board as before.
+//
+// Secrets: RAIL_DATA_API_KEY, and optionally RAIL_DATA_STAFF_API_KEY (Edge Functions → Secrets).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { fetchStaffBoard, staffKey } from "../_shared/staffBoard.ts";
 
 const BOARD_URL =
   "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails";
@@ -25,13 +32,16 @@ const BOARD_MAX_BEHIND = 120;
 const MATCH_WINDOW = 30;
 /** Don't re-check the same train more often than this. */
 const MIN_SECONDS_BETWEEN_CHECKS = 50;
+/** Staff board: trains more than 2 hours away are re-checked this often. */
+const FAR_SECONDS_BETWEEN_CHECKS = 15 * 60;
 
 type Json = Record<string, unknown>;
 
 Deno.serve(async (req) => {
   const debug = new URL(req.url).searchParams.get("debug") === "1";
   const apiKey = Deno.env.get("RAIL_DATA_API_KEY");
-  if (!apiKey) return json({ error: "RAIL_DATA_API_KEY secret is not set" }, 500);
+  const staff = staffKey();
+  if (!apiKey && !staff) return json({ error: "RAIL_DATA_API_KEY secret is not set" }, 500);
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
@@ -78,11 +88,13 @@ Deno.serve(async (req) => {
 
   const due = [...unique.entries()].filter(([key, l]) => {
     const ahead = l.dep - now;
-    if (ahead > BOARD_MAX_AHEAD) return false; // too far ahead for the live board
+    const far = ahead > BOARD_MAX_AHEAD;
+    if (far && !staff) return false; // too far ahead for the public board
     if (now > l.arr + 15) return false; // finished
     if (ahead < -BOARD_MAX_BEHIND) return false;
     const last = lastChecked.get(key);
-    return !last || Date.now() - last > MIN_SECONDS_BETWEEN_CHECKS * 1000;
+    const gap = far ? FAR_SECONDS_BETWEEN_CHECKS : MIN_SECONDS_BETWEEN_CHECKS;
+    return !last || Date.now() - last > gap * 1000;
   });
 
   // 3. Fetch one board per (station, time slot) and match each leg.
@@ -90,10 +102,27 @@ Deno.serve(async (req) => {
   for (const [key, leg] of due) {
     const offset = clamp(leg.dep - now - MATCH_WINDOW, -BOARD_MAX_BEHIND, BOARD_MAX_AHEAD);
     const window = Math.min(120, MATCH_WINDOW * 2 + 1);
-    const boardKey = `${leg.from}|${offset}`;
     try {
-      if (!boards.has(boardKey)) boards.set(boardKey, await fetchBoard(apiKey, leg.from, offset, window));
-      const services = boards.get(boardKey)!;
+      let services: Json[] | null = null;
+      // Staff board first (any time of day); the public board if it's not set up or fails.
+      if (staff) {
+        const staffBoardKey = `staff|${leg.from}|${leg.dep - MATCH_WINDOW}`;
+        try {
+          if (!boards.has(staffBoardKey)) {
+            const raw = await fetchStaffBoard(staff, leg.from, today, leg.dep - MATCH_WINDOW, MATCH_WINDOW * 2 + 1);
+            boards.set(staffBoardKey, raw.map((s) => normalise(s)));
+          }
+          services = boards.get(staffBoardKey)!;
+        } catch (e) {
+          if (!apiKey || leg.dep - now > BOARD_MAX_AHEAD) throw e;
+          report.push({ key, staffError: e instanceof Error ? e.message : String(e), fallback: "public board" });
+        }
+      }
+      if (!services) {
+        const boardKey = `${leg.from}|${offset}`;
+        if (!boards.has(boardKey)) boards.set(boardKey, await fetchBoard(apiKey!, leg.from, offset, window));
+        services = boards.get(boardKey)!;
+      }
       const match = pickService(services, leg);
       const row = match ? toCacheRow(key, today, leg, match) : notFoundRow(key, today, leg);
       const { error } = await db.from("service_cache").upsert(row, { onConflict: "provider,service_key,service_date" });
@@ -116,7 +145,7 @@ Deno.serve(async (req) => {
   const legInfo = debug
     ? [...unique.entries()].map(([key, l]) => ({ key, dep: l.dep, arr: l.arr, ahead: l.dep - now, last: lastChecked.get(key) ?? null }))
     : undefined;
-  return json({ today, now: hhmm(now), nowMin: now, legsToday: unique.size, checked: due.length, report, alerts, legInfo });
+  return json({ today, now: hhmm(now), nowMin: now, board: staff ? "staff" : "public", legsToday: unique.size, checked: due.length, report, alerts, legInfo });
 });
 
 /* ------------------------------------------------------------------ */

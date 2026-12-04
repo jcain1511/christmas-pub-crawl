@@ -251,7 +251,7 @@ export async function getTrainOptions(args: {
   from: string;
   to: string;
   dep: string;
-}): Promise<{ options: TrainOption[]; note: string | null }> {
+}): Promise<{ options: TrainOption[]; note: string | null; fullDay?: boolean }> {
   const { data: s } = await supabase.auth.getSession();
   if (!s.session) throw new Error("Please enter your tour code again.");
   const { data, error } = await supabase.functions.invoke("train-options", {
@@ -266,7 +266,7 @@ export async function getTrainOptions(args: {
     } catch {}
     throw new Error(msg);
   }
-  return data as { options: TrainOption[]; note: string | null };
+  return data as { options: TrainOption[]; note: string | null; fullDay?: boolean };
 }
 
 /**
