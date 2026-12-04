@@ -77,6 +77,7 @@ export async function ensurePermission(): Promise<boolean> {
 const TITLES = {
   tenMinutes: "⏰ 10 minute warning! 🍺",
   leaveNow: "🚶 LEAVE NOW! 🚆",
+  trainChanged: "🚆 Your train time has changed",
 };
 
 const SIG_KEY = (tourId: string) => `mtp.alerts.${tourId}`;
@@ -158,15 +159,13 @@ export async function syncLeaveAlerts(args: {
       nowAlerts.push({
         id: `mtp_${tourId}_${node.id}_10now`,
         when: new Date(now + 2000),
-        // After the 10-minute warning has already gone off, say what's changed rather than
-        // sending a second "10 minute warning" that doesn't match the clock.
-        title: change
-          ? `🕐 ${leave > change.from ? "Later" : "Earlier"} leave time: ${formatHHMM(leave)}`
-          : TITLES.tenMinutes,
-        sound: SOUNDS.tenMinutes,
-        channel: TEN_CHANNEL,
+        // After the 10-minute warning has already gone off, don't send a second one (times can
+        // keep shifting): just say the train's changed, with the phone's normal sound.
+        title: change ? TITLES.trainChanged : TITLES.tenMinutes,
+        sound: change ? "default" : SOUNDS.tenMinutes,
+        channel: change ? CHANNEL : TEN_CHANNEL,
         body: change
-          ? `Change of plan: leave ${where} at ${formatHHMM(leave)} instead of ${formatHHMM(change.from)}, for the ${formatHHMM(dep)} from ${station}.`
+          ? `Check the app for the latest times, and be ready to leave ${where} any minute. We'll tell you when it's time to go.`
           : body,
       });
       rec.ten = now;
@@ -201,7 +200,19 @@ export async function syncLeaveAlerts(args: {
 
     // "Leave now": once it has gone off, not again unless the leave time moves over 5 minutes.
     const goFired = rec.go != null && rec.go <= now;
-    if (leaveNow.getTime() > now && (!goFired || Math.abs(leaveNow.getTime() - rec.go!) > BIG * 60_000)) {
+    if (!goFired && rec.go != null && leaveNow.getTime() <= now && now - leaveNow.getTime() < 10 * 60_000) {
+      // It was still waiting to go off, but the leave time has moved earlier, to now or just
+      // gone: send it straight away rather than lose it.
+      nowAlerts.push({
+        id: `mtp_${tourId}_${node.id}_gonow`,
+        when: new Date(now + 2000),
+        title: TITLES.leaveNow,
+        sound: SOUNDS.leaveNow,
+        channel: LEAVE_CHANNEL,
+        body: `Leave ${where} now — ${mins(out.walkToStation)} walk to ${station} for the ${formatHHMM(dep)}.`,
+      });
+      rec.go = now;
+    } else if (leaveNow.getTime() > now && (!goFired || Math.abs(leaveNow.getTime() - rec.go!) > BIG * 60_000)) {
       alerts.push({
         id: `mtp_${tourId}_${node.id}_go`,
         when: leaveNow,
@@ -234,7 +245,7 @@ export async function syncLeaveAlerts(args: {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
   await Promise.all(
     scheduled
-      .filter((n) => isTourAlert(n, tourId) && !n.identifier.endsWith("_10now"))
+      .filter((n) => isTourAlert(n, tourId) && !n.identifier.endsWith("_10now") && !n.identifier.endsWith("_gonow"))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {}))
   );
   let ok = 0;
