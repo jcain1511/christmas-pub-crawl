@@ -43,6 +43,8 @@ type Screen =
 
 /** Past tours hidden from My tours on this phone. */
 const HIDDEN_KEY = "mtp_hidden_past_tours";
+/** A softer red for the swipe buttons. */
+const SWIPE_RED = "#D9483B";
 
 export type BuilderStart = "landing" | "tours" | { editId: string; page: "stops" | "trains" };
 
@@ -566,6 +568,8 @@ function MyTours(props: {
   const past = pastAll.filter((t) => !hiddenIds.includes(t.id));
   const hiddenPast = pastAll.filter((t) => hiddenIds.includes(t.id));
   const [showPaused, setShowPaused] = useState(false);
+  // The list stops scrolling while a tour card is being swiped sideways.
+  const [scrollOn, setScrollOn] = useState(true);
 
   const switchTest = (t: TourSummary, off: boolean) =>
     Alert.alert(
@@ -624,10 +628,10 @@ function MyTours(props: {
   const swipeActions = (t: TourSummary, isPast: boolean): SwipeAction[] =>
     t.is_owner
       ? [
-          ...(isPast ? [{ label: "Hide", icon: "🙈", color: "#6E675E", onPress: () => setHidden(t.id, true) }] : []),
-          { label: "Delete", icon: "🗑️", color: "#B3362C", onPress: () => confirmDelete(t) },
+          ...(isPast ? [{ label: "Hide", icon: "🙈", color: C.gold, textColor: C.ink, onPress: () => setHidden(t.id, true) }] : []),
+          { label: "Delete", icon: "🗑️", color: SWIPE_RED, onPress: () => confirmDelete(t) },
         ]
-      : [{ label: isPast ? "Remove" : "Leave", icon: "👋", color: "#B3362C", onPress: () => leave(t) }];
+      : [{ label: isPast ? "Remove" : "Leave", icon: "👋", color: SWIPE_RED, onPress: () => leave(t) }];
 
   const leave = (t: TourSummary) =>
     Alert.alert(
@@ -676,6 +680,8 @@ function MyTours(props: {
       <ScrollView
         contentContainerStyle={ui.body}
         onScrollBeginDrag={closeSwipeRows}
+        scrollEnabled={scrollOn}
+        directionalLockEnabled
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}
       >
         {name === null || editingName ? (
@@ -762,7 +768,7 @@ function MyTours(props: {
 
         {upcoming.length > 0 && <Text style={ui.sectionTitle}>Coming up</Text>}
         {upcoming.map((t) => (
-          <SwipeRow key={t.id} actions={swipeActions(t, false)}>
+          <SwipeRow key={t.id} actions={swipeActions(t, false)} onSwiping={(on) => setScrollOn(!on)}>
           <Pressable onPress={() => open(t)} style={({ pressed }) => [ui.card, pressed && { opacity: 0.7 }]}>
             <View style={styles.nameRow}>
               <Text style={[styles.tourName, { flex: 1 }]}>{t.name}</Text>
@@ -787,7 +793,7 @@ function MyTours(props: {
 
         {past.length > 0 && <Text style={[ui.sectionTitle, { marginTop: 8 }]}>Past tours</Text>}
         {past.map((t) => (
-          <SwipeRow key={t.id} actions={swipeActions(t, true)}>
+          <SwipeRow key={t.id} actions={swipeActions(t, true)} onSwiping={(on) => setScrollOn(!on)}>
           <Pressable onPress={() => open(t)} style={({ pressed }) => [ui.card, styles.pastCard, pressed && { opacity: 0.7 }]}>
             <Text style={styles.tourName}>🍻 {t.name}</Text>
             <Text style={ui.muted}>
