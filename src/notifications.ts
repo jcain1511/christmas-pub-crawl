@@ -225,6 +225,11 @@ export async function syncLeaveAlerts(args: {
     }
   });
 
+  // The phone's own sound, if that's what this person has chosen.
+  const plain = await getPlainSounds();
+  alerts.splice(0, alerts.length, ...alerts.map((a) => withSoundChoice(a, plain)));
+  nowAlerts.splice(0, nowAlerts.length, ...nowAlerts.map((a) => withSoundChoice(a, plain)));
+
   // Late 10-minute warnings go out straight away, separately from the scheduled set.
   for (const a of nowAlerts) {
     await Notifications.scheduleNotificationAsync({
@@ -352,22 +357,36 @@ function testBody(kind: "tenMinutes" | "leaveNow"): string {
 /** Each tap of "Test" alternates: 10-minute warning, then leave now. */
 let nextTest: "tenMinutes" | "leaveNow" = "tenMinutes";
 
+/* ---- Alert sounds: our train sounds, or the phone's normal sound (a per-phone choice) ---- */
+const PLAIN_KEY = "mtp_plain_sounds";
+export async function getPlainSounds(): Promise<boolean> {
+  return (await AsyncStorage.getItem(PLAIN_KEY).catch(() => null)) === "1";
+}
+export async function setPlainSounds(plain: boolean): Promise<void> {
+  await AsyncStorage.setItem(PLAIN_KEY, plain ? "1" : "0").catch(() => {});
+}
+/** With normal sounds chosen: the standard sound, on the standard channel (Android sets sounds per channel). */
+function withSoundChoice<T extends { sound: string; channel: string }>(a: T, plain: boolean): T {
+  return plain ? { ...a, sound: "default", channel: CHANNEL } : a;
+}
+
 /** Fire a sample alert in 5 seconds, to check notifications work on this phone. */
 export async function sendTestAlert(): Promise<string> {
   const ok = await ensurePermission();
   if (!ok) return "Notifications are switched off for this app in your phone's Settings.";
   const kind = nextTest;
   nextTest = kind === "tenMinutes" ? "leaveNow" : "tenMinutes";
+  const plain = await getPlainSounds();
   await Notifications.scheduleNotificationAsync({
     content: {
       title: `Test: ${TITLES[kind]}`,
       body: testBody(kind),
-      sound: SOUNDS[kind],
+      sound: plain ? "default" : SOUNDS[kind],
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds: 5,
-      channelId: kind === "tenMinutes" ? TEN_CHANNEL : LEAVE_CHANNEL,
+      channelId: plain ? CHANNEL : kind === "tenMinutes" ? TEN_CHANNEL : LEAVE_CHANNEL,
     },
   });
   return `Test "${kind === "tenMinutes" ? "10 minute warning" : "leave now"}" alert coming in 5 seconds — lock your phone.`;

@@ -11,8 +11,10 @@ export function Celebration(props: {
   doneCount: number;
   total: number;
   onClose: () => void;
+  /** At the end of the tour: open the day's round-up. */
+  onRoundUp?: () => void;
 }) {
-  const { pubs, doneCount, total, onClose } = props;
+  const { pubs, doneCount, total, onClose, onRoundUp } = props;
   const finished = doneCount >= total;
   const pop = useRef(new Animated.Value(0)).current;
   const { width, height } = Dimensions.get("window");
@@ -84,7 +86,13 @@ export function Celebration(props: {
           <Text style={styles.count}>
             {doneCount} of {total} pubs done
           </Text>
-          <Text style={styles.tap}>Tap to carry on 🎄</Text>
+          {finished && onRoundUp ? (
+            <Pressable onPress={onRoundUp} style={styles.roundUp} accessibilityRole="button">
+              <Text style={styles.roundUpText}>🏆 See your day in numbers</Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.tap}>Tap to carry on 🎄</Text>
+          )}
         </Animated.View>
       </Pressable>
     </Modal>
@@ -111,4 +119,6 @@ const styles = StyleSheet.create({
   progressFill: { height: 10, backgroundColor: C.green, borderRadius: 5 },
   count: { color: C.green, fontWeight: "800", marginTop: 8 },
   tap: { color: C.muted, marginTop: 16, fontSize: 13 },
+  roundUp: { backgroundColor: C.red, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 18, marginTop: 18 },
+  roundUpText: { color: "#fff", fontWeight: "800", fontSize: 16 },
 });

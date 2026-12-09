@@ -223,6 +223,27 @@ export function TrainPicker(props: {
   const originalGone =
     !!original && !timetableDate && parseHHMM(original.dep)! < new Date().getHours() * 60 + new Date().getMinutes() - 1;
 
+  // The train you're on now, pinned at the top. From the list if it's there; otherwise from the plan.
+  const listed = options?.find((o) => o.dep === current) ?? later.find((o) => o.dep === current);
+  const currentOpt: TrainOption = listed ?? {
+    dep: current,
+    arr: formatHHMM(t.scheduledArr),
+    expectedDep: t.expectedDep != null ? formatHHMM(t.expectedDep) : null,
+    expectedArr: null,
+    delayMin: t.expectedDep != null ? t.expectedDep - t.scheduledDep : null,
+    cancelled: !!t.cancelled,
+    status: null,
+    platform: t.platform ?? null,
+    destination: null,
+    operator: null,
+    minsAway: -1,
+  };
+  const currentNotLive = listed
+    ? options?.includes(listed)
+      ? !!timetableDate && !fullDay
+      : true // from the not-live-yet list
+    : t.expectedDep == null && !t.cancelled;
+
   const row = (o: TrainOption, notLive: boolean) => {
     const isCurrent = o.dep === current;
     const isOriginal = original?.dep === o.dep;
@@ -270,7 +291,7 @@ export function TrainPicker(props: {
         </View>
         {notLive ? (
           <View style={[styles.chip, styles.later]}>
-            <Text style={[styles.chipText, styles.laterText]}>Live from {formatHHMM(parseHHMM(o.dep)! - 120)}</Text>
+            <Text style={[styles.chipText, styles.laterText]}>Timetable</Text>
           </View>
         ) : (
           <View style={[styles.chip, o.cancelled ? styles.red : late ? styles.amber : styles.green]}>
@@ -344,7 +365,12 @@ export function TrainPicker(props: {
                 <Text style={styles.muted}>No other trains to {to} within an hour and a half.</Text>
               </View>
             ) : (
-              options.map((o) => row(o, !!timetableDate && !fullDay))
+              <>
+                <Text style={styles.sectionHead}>Your train now</Text>
+                {row(currentOpt, currentNotLive)}
+                <Text style={styles.sectionHead}>Other trains</Text>
+                {options.filter((o) => o.dep !== current).map((o) => row(o, !!timetableDate && !fullDay))}
+              </>
             )}
             {!timetableDate && later.length > 0 && (
               <>
@@ -353,7 +379,7 @@ export function TrainPicker(props: {
                   Timetable times only. We can't see delays or cancellations for these until 2 hours before, so check they're running
                   before you choose one.
                 </Text>
-                {later.map((o) => row(o, true))}
+                {later.filter((o) => o.dep !== current).map((o) => row(o, true))}
               </>
             )}
             {note && !(later.length > 0 && note.startsWith("Live times only cover")) && <Text style={styles.note}>{note}</Text>}
@@ -374,6 +400,7 @@ const styles = StyleSheet.create({
   sub: { color: C.ink, marginTop: 2, ...tabular },
   close: { fontSize: 20, color: C.muted, padding: 4 },
   help: { color: C.muted, fontSize: 12, marginTop: 8, marginBottom: 10 },
+  sectionHead: { color: C.muted, fontWeight: "800", fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", marginTop: 6, marginBottom: 6 },
   laterHead: { color: C.ink, fontWeight: "800", fontSize: 15, marginTop: 14, marginBottom: 2 },
   laterSub: { color: C.muted, fontSize: 12, marginBottom: 8, lineHeight: 17 },
   undo: { backgroundColor: C.goldSoft, borderRadius: 10, padding: 12, marginBottom: 10 },
