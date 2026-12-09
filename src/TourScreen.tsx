@@ -19,7 +19,9 @@ import {
 } from "../engine/schedule";
 import { loadTour, readCachedTour, NotJoinedError, setDone, setStationBuffer, watchTour, type Role } from "./api";
 import { Celebration } from "./Celebration";
-import { allowAlerts, describeScheduled, ensurePermission, registerForPush, sendTestAlert, syncLeaveAlerts } from "./notifications";
+import { RoundUp } from "./RoundUp";
+import { roundUp } from "./roundUp";
+import { allowAlerts, describeScheduled, ensurePermission, getPlainSounds, registerForPush, sendTestAlert, setPlainSounds, syncLeaveAlerts } from "./notifications";
 import { formatCrawlDate, planFromDb, type TourData } from "./planFromDb";
 import { LoadingScreen } from "./LoadingScreen";
 import { PubPicker } from "./PubPicker";
@@ -79,6 +81,12 @@ export function TourScreen({
   const [previewAsMember, setPreviewAsMember] = useState(false);
   const isAdmin = role === "admin" && !previewAsMember && !preview;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showRoundUp, setShowRoundUp] = useState(false);
+  // This phone's choice: the app's train sounds for alerts, or the phone's normal sound.
+  const [plainSounds, setPlainSoundsState] = useState<boolean | null>(null);
+  useEffect(() => {
+    getPlainSounds().then(setPlainSoundsState);
+  }, []);
   const [alertInfo, setAlertInfo] = useState<string | null>(null);
   const [pickingLeg, setPickingLeg] = useState<number | null>(null);
   const [pickingPub, setPickingPub] = useState<number | null>(null);
@@ -484,6 +492,14 @@ export function TourScreen({
   return (
     <Animated.View style={[styles.screen, { transform: [{ translateX: swipeX }] }]}>
       <StatusBar style="light" />
+      {showRoundUp && (
+        <RoundUp
+          name={data.crawl.name.replace(/^🧪 TEST · /, "")}
+          date={formatCrawlDate(data.crawl.crawl_date)}
+          data={roundUp(plan, schedule, done, skippedMap)}
+          onClose={() => setShowRoundUp(false)}
+        />
+      )}
       {pickingLeg != null && plan.connections[pickingLeg]?.kind === "train" && (
         <TrainPicker
           crawlId={crawlId}
@@ -536,7 +552,16 @@ export function TourScreen({
         />
       )}
       {celebrate && (
-        <Celebration pubs={celebrate} doneCount={doneCount} total={pubIds.length} onClose={() => setCelebrate(null)} />
+        <Celebration
+          pubs={celebrate}
+          doneCount={doneCount}
+          total={pubIds.length}
+          onClose={() => setCelebrate(null)}
+          onRoundUp={() => {
+            setCelebrate(null);
+            setShowRoundUp(true);
+          }}
+        />
       )}
 
       <Modal
@@ -704,6 +729,14 @@ export function TourScreen({
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} tintColor={C.red} title="Checking for updates…" />}
       >
         <RouteStrip stops={route} onShowMap={() => setShowRouteMap(true)} />
+
+        {/* Every pub ticked off: the day's round-up, to look back on and share. */}
+        {pubIds.length > 0 && doneCount >= pubIds.length && (
+          <Pressable onPress={() => setShowRoundUp(true)} style={({ pressed }) => [styles.roundUpBtn, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.roundUpTitle}>🏆 Your day in numbers</Text>
+            <Text style={styles.roundUpSub}>Hours in the pub, on trains and walking · share it ›</Text>
+          </Pressable>
+        )}
 
         {(() => {
           // Only the trains still to come. The next one gets a banner if it's
@@ -891,6 +924,21 @@ export function TourScreen({
         )}
         {/* Organisers go back to their tours; only people who joined with the code leave.
             (Code-only organisers, with no My tours, can still leave.) */}
+        {!preview && plainSounds != null && (
+          <Pressable
+            onPress={async () => {
+              const next = !plainSounds;
+              await setPlainSounds(next);
+              setPlainSoundsState(next);
+              await runSync(true); // re-set this phone's alerts with the new sound
+            }}
+            style={styles.soundRow}
+            accessibilityRole="button"
+          >
+            <Text style={styles.soundText}>🔔 Alert sounds: {plainSounds ? "your phone's normal sound" : "train sounds"}</Text>
+            <Text style={styles.linkText}>{plainSounds ? "Use train sounds" : "Use normal sound"}</Text>
+          </Pressable>
+        )}
         {!preview && (role === "member" || !onBack) && (
           <Pressable onPress={leave} style={{ alignSelf: "center", padding: 8 }}>
             <Text style={styles.linkText}>Leave this tour</Text>
@@ -1220,8 +1268,11 @@ function TrainLeg({
   const status = t.cancelled
     ? { text: "Cancelled", style: styles.chipRed }
     : !live
-    ? // Not on the live board yet: say when live times start (2 hours before), not a guess like "On time".
-      { text: past ? "Planned" : `Live from ${formatHHMM(t.scheduledDep - 120)}`, style: styles.chipGrey }
+    ? // No live times for it yet (e.g. just after a train change, until the next check a minute
+      // later): no pill, rather than a guess.
+      past
+      ? { text: "Planned", style: styles.chipGrey }
+      : null
     : timing.delayMinutes
     ? { text: `+${mins(timing.delayMinutes)}`, style: styles.chipAmber }
     : { text: "On time", style: styles.chipGreen };
@@ -1238,9 +1289,11 @@ function TrainLeg({
             {names[t.fromCrs] ?? t.fromCrs} to {names[t.toCrs] ?? t.toCrs}
           </Text>
         </View>
-        <View style={[styles.chip, status.style]}>
-          <Text style={styles.chipText}>{status.text}</Text>
-        </View>
+        {status && (
+          <View style={[styles.chip, status.style]}>
+            <Text style={styles.chipText}>{status.text}</Text>
+          </View>
+        )}
       </View>
       {!t.cancelled && (timing.dep !== t.scheduledDep || timing.arr !== t.scheduledArr) && (
         <Text style={styles.legExpected}>
@@ -1426,6 +1479,11 @@ const styles = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 14, padding: 16, marginTop: 4, borderWidth: 2, borderColor: "transparent" },
   originCard: { backgroundColor: C.greenSoft },
   nextCard: { borderColor: C.gold, backgroundColor: "#FFFCF3" },
+  roundUpBtn: { backgroundColor: C.goldSoft, borderColor: C.gold, borderWidth: 2, borderRadius: 16, padding: 14, marginBottom: 12 },
+  roundUpTitle: { color: C.ink, fontWeight: "900", fontSize: 17 },
+  roundUpSub: { color: C.muted, marginTop: 2 },
+  soundRow: { alignSelf: "center", alignItems: "center", padding: 8, gap: 2 },
+  soundText: { color: C.muted, fontSize: 13 },
   edgeSwipe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 22 },
   doneCard: { opacity: 0.55 },
   skippedCard: { opacity: 0.75, backgroundColor: "#FBEAE8", borderColor: "#E9B8B2", borderWidth: 1 },
