@@ -319,6 +319,65 @@ export function TourScreen({
     [crawlId]
   );
 
+  /* ---- Tick-offs without signal: kept on the phone and saved as soon as it can ---- */
+  const queueKey = `mtp_pending_ticks_${crawlId}`;
+  type Queued = Record<string, { done: boolean; skip: boolean }>;
+  const [queued, setQueued] = useState<Queued>({});
+  const saveQueue = useCallback(
+    (q: Queued) => {
+      setQueued(q);
+      AsyncStorage.setItem(queueKey, JSON.stringify(q)).catch(() => {});
+    },
+    [queueKey]
+  );
+  const queuedRef = useRef(queued);
+  queuedRef.current = queued;
+  const flushing = useRef(false);
+  const flushQueue = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      for (const [nodeId, q] of Object.entries(queuedRef.current)) {
+        try {
+          await setDone(nodeId, q.done, q.skip);
+          const { [nodeId]: _, ...rest } = queuedRef.current;
+          queuedRef.current = rest;
+          saveQueue(rest);
+        } catch {
+          break; // still no signal: try again shortly
+        }
+      }
+    } finally {
+      flushing.current = false;
+    }
+  }, [saveQueue]);
+  // Anything waiting from before (e.g. the app was closed with no signal): show it ticked, and send it.
+  useEffect(() => {
+    if (preview) return;
+    AsyncStorage.getItem(queueKey)
+      .then((v) => {
+        const q: Queued = v ? JSON.parse(v) : {};
+        if (!Object.keys(q).length) return;
+        setPendingDone((p) => ({ ...p, ...Object.fromEntries(Object.entries(q).map(([k, x]) => [k, x.done])) }));
+        setPendingSkip((p) => ({ ...p, ...Object.fromEntries(Object.entries(q).map(([k, x]) => [k, x.done && x.skip])) }));
+        queuedRef.current = q;
+        setQueued(q);
+        flushQueue();
+      })
+      .catch(() => {});
+  }, [queueKey, preview, flushQueue]);
+  // While anything's waiting: retry every 20 seconds, and whenever the app comes back.
+  const waiting = Object.keys(queued).length;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(flushQueue, 20_000);
+    const sub = AppState.addEventListener("change", (s) => s === "active" && flushQueue());
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [waiting, flushQueue]);
+
   if (notReady) {
     return (
       <View style={[styles.screen, styles.centre, { padding: 28 }]}>
@@ -396,9 +455,11 @@ export function TourScreen({
   const hasLeft = (dep: number | null | undefined) => nowOnTourDay != null && dep != null && dep <= nowOnTourDay;
   // The live board only shows about 2 hours ahead, so changing opens 2 hours before the train.
   const CHANGE_OPENS = 120;
-  // A train can be changed until it arrives (live estimate), so a swap can be made from on board.
+  // A train can be changed until 10 minutes after it's due in (live estimate): a swap can be made
+  // from on board, or saved late if there was no signal at the time.
+  const CHANGE_GRACE = 10;
   const changeState = (dep: number | null | undefined, arr?: number | null): { open: true } | { open: false; note: string | null } => {
-    if (dep == null || hasLeft(arr ?? dep)) return { open: false, note: null };
+    if (dep == null || hasLeft((arr ?? dep) + CHANGE_GRACE)) return { open: false, note: null };
     if (nowOnTourDay == null) return { open: false, note: "🔁 Train changes open on the day" };
     // More than 2 hours out, changes use the timetable (the live board doesn't reach that far yet).
     return { open: true };
@@ -412,15 +473,10 @@ export function TourScreen({
     try {
       await setDone(nodeId, next, skip);
     } catch {
-      setPendingDone((p) => {
-        const { [nodeId]: _, ...rest } = p;
-        return rest;
-      });
-      setPendingSkip((p) => {
-        const { [nodeId]: _, ...rest } = p;
-        return rest;
-      });
-      Alert.alert("Not saved", "Couldn't update that stop. Check your signal and try again.");
+      // No signal (or a blip): keep it ticked here and save it when the phone's back online.
+      const q = { ...queuedRef.current, [nodeId]: { done: next, skip: next && skip } };
+      queuedRef.current = q;
+      saveQueue(q);
     }
   };
 
@@ -711,6 +767,13 @@ export function TourScreen({
         </View>
       </View>
 
+      {waiting > 0 && (
+        <Pressable onPress={flushQueue} style={styles.queueBar}>
+          <Text style={styles.queueText}>
+            📶 {waiting === 1 ? "1 tick-off is" : `${waiting} tick-offs are`} waiting for signal · it'll save by itself (tap to retry)
+          </Text>
+        </Pressable>
+      )}
       {data.crawl.is_test && (
         <View style={styles.testBar}>
           <Text style={styles.testText}>🧪 Test tour · runs as if today is the tour day · resets every night</Text>
@@ -1432,6 +1495,8 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   liveText: { color: "#F6D7D7", fontSize: 12, flexShrink: 1 },
 
+  queueBar: { backgroundColor: "#FFF1D6", paddingVertical: 8, paddingHorizontal: 16 },
+  queueText: { color: "#7A4B00", fontWeight: "700", fontSize: 13, textAlign: "center" },
   testBar: { backgroundColor: "#E8E2F7", paddingVertical: 8, paddingHorizontal: 16 },
   testText: { color: "#3F2E7A", fontWeight: "700", textAlign: "center", fontSize: 13 },
   previewBar: { backgroundColor: C.goldSoft, paddingVertical: 10, paddingHorizontal: 16 },
