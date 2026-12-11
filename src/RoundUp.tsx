@@ -53,7 +53,7 @@ export function RoundUp(props: { name: string; date: string; data: RoundUpData; 
           ))}
           {data.skipped > 0 && <Text style={styles.skipped}>+ {data.skipped} skipped</Text>}
 
-          <Text style={styles.footer}>Planned with {APP_NAME}</Text>
+          {APP_NAME ? <Text style={styles.footer}>Planned with {APP_NAME}</Text> : null}
         </View>
 
         <Text style={styles.hint}>📸 Screenshot the card to post it, or share it as a message:</Text>

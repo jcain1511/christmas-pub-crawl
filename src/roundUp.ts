@@ -4,7 +4,7 @@
  */
 import type { Connection, Plan } from "../engine/schedule";
 
-/** Shown at the bottom of the round-up. */
+/** "Planned with …" at the bottom of the round-up; empty for none. */
 export const APP_NAME = "Chugalong";
 
 export interface RoundUp {
@@ -95,8 +95,7 @@ export function roundUpText(name: string, date: string, r: RoundUp): string {
     `🚶 ${hoursMins(r.walkMinutes)} walking`,
     "",
     `Calling at: ${r.pubs.map((p) => (p.town ? `${p.town} (${p.name})` : p.name)).join(" · ")}`,
-    "",
-    `Planned with ${APP_NAME}`,
+    ...(APP_NAME ? ["", `Planned with ${APP_NAME}`] : []),
   ];
   return lines.join("\n");
 }
