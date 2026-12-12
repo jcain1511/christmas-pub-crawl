@@ -154,9 +154,14 @@ export async function loadTour(crawlId: string): Promise<{ data: TourData; fromC
           .eq("service_date", (crawl.data as { crawl_date: string }).crawl_date), 8_000)
       : { data: [], error: null };
     const err = crawl.error ?? nodes.error ?? conns.error ?? stations.error ?? live.error;
-    // Not found / not allowed means this phone isn't on the tour any more.
-    if (crawl.error?.code === "PGRST116" || /JWT|not authori|permission/i.test(err?.message ?? "")) {
-      throw new NotJoinedError("Please enter your tour code again.");
+    // "Not found" with a valid sign-in means this phone really isn't on the tour any more.
+    // Anything sign-in related ("JWT expired", "not authorised"…) is usually just patchy signal
+    // stopping the phone renewing its sign-in: keep the tour open from the saved copy instead.
+    if (crawl.error?.code === "PGRST116") {
+      const { data: s } = await supabase.auth.getSession();
+      const valid = !!s.session?.expires_at && s.session.expires_at * 1000 > Date.now() + 30_000;
+      if (valid) throw new NotJoinedError("Please enter your tour code again.");
+      throw new Error("Sign-in not renewed yet (signal?)");
     }
     if (err) throw err;
 

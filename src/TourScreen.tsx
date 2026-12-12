@@ -319,6 +319,13 @@ export function TourScreen({
     [crawlId]
   );
 
+  // No signal and nothing saved on this phone yet: keep trying every 10 seconds by itself.
+  useEffect(() => {
+    if (!loadError || data || preview) return;
+    const t = setInterval(() => refresh(), 10_000);
+    return () => clearInterval(t);
+  }, [loadError, data, preview, refresh]);
+
   /* ---- Tick-offs without signal: kept on the phone and saved as soon as it can ---- */
   const queueKey = `mtp_pending_ticks_${crawlId}`;
   type Queued = Record<string, { done: boolean; skip: boolean }>;
@@ -421,15 +428,16 @@ export function TourScreen({
         <StatusBar style="dark" />
         {loadError ? (
           <>
-            <Text style={styles.loadText}>📶 {loadError}</Text>
+            <ActivityIndicator color={C.red} />
+            <Text style={[styles.loadText, { marginTop: 12 }]}>📶 No signal right now</Text>
             <Text style={[styles.loadText, { fontSize: 13, marginTop: 6 }]}>
-              Once it's loaded with signal, it'll open without it next time.
+              We'll keep trying and open the tour as soon as there's signal. You're still on the tour.
             </Text>
-            <Pressable onPress={refresh} style={[styles.btn, { marginTop: 12 }]}>
-              <Text style={styles.btnText}>Try again</Text>
+            <Pressable onPress={refresh} style={[styles.btn, { marginTop: 14 }]}>
+              <Text style={styles.btnText}>Try now</Text>
             </Pressable>
-            <Pressable onPress={onLeave} style={{ marginTop: 16 }}>
-              <Text style={styles.linkText}>Enter a different code</Text>
+            <Pressable onPress={onLeave} style={{ marginTop: 28 }}>
+              <Text style={[styles.linkText, { fontSize: 13, opacity: 0.7 }]}>Use a different code</Text>
             </Pressable>
           </>
         ) : null}
