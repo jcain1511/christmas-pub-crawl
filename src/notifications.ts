@@ -241,6 +241,18 @@ export async function syncLeaveAlerts(args: {
   await AsyncStorage.setItem(TEN_KEY(tourId, crawlDate), JSON.stringify(sent)).catch(() => {});
 
   lastAlerts = alerts; // remember the wording even if nothing needs re-scheduling
+  // Alerts left on this phone from a different tour (e.g. a test tour that's since been switched
+  // off): the phone follows the tour that's open, so clear the others.
+  const leftovers = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  await Promise.all(
+    leftovers
+      .filter((n) => {
+        const other = (n.content.data as { tourId?: string } | null)?.tourId;
+        return !!other && other !== tourId;
+      })
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {}))
+  );
+
   // Includes the wording, so a renamed pub or a different train re-schedules too.
   const signature = JSON.stringify(alerts.map((a) => [a.id, a.when.getTime(), a.sound, a.title, a.body]));
   const previous = await AsyncStorage.getItem(SIG_KEY(tourId)).catch(() => null);
